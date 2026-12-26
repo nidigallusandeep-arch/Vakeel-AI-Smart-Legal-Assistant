@@ -1,5 +1,11 @@
 """Legal retrieval with public-corpus caching and independent private document indexes."""
 from __future__ import annotations
+
+# Vakeel dated source integration
+from legal_updates import (
+    BANKING_REFERENCES, prioritise_banking,
+    date_metadata, ist_today, TEMPORAL_RULES
+)
 import collections
 import dataclasses
 import io
@@ -94,6 +100,7 @@ def load_public(path: str | Path) -> list[Passage]:
             for chunk in page_chunks(row["page_content"]):
                 out.append(Passage(chunk,m["title"],int(m["pdf_page"]),m["source_id"],m.get("category",""),m.get("source_url",""),m.get("jurisdiction","")))
     if not out: raise ValueError("The bundled dataset contains no readable pages.")
+    out.extend(Passage(**row) for row in BANKING_REFERENCES)
     return out
 
 def parse_pdf(name: str, data: bytes) -> list[Passage]:
@@ -212,7 +219,7 @@ def retrieve(index: BM25Index, question: str, prior="", semantic=None, k=6):
         if key in seen:continue
         seen.add(key);out.append(p)
         if len(out)>=k:break
-    return out
+    return prioritise_banking(index.passages, query, out, k)
 
 def merge_results(public,private,k=8):
     # Reserve an opportunity for both reference collections.
@@ -264,6 +271,13 @@ If evidence is inadequate, state that clearly and ask for a more specific questi
              "allow_general_explanation":allow_general,
              "follow_up_topic":prior if is_followup(question) else "",
              "retrieved_excerpts":refs}
+    prompt += "\n" + TEMPORAL_RULES
+    today = ist_today()
+    payload["question_date_ist"] = today.isoformat()
+    for ref, passage in zip(payload["retrieved_excerpts"], passages):
+        ref["source_url"] = passage.url
+        ref["pdf_page"] = passage.page or None
+        ref.update(date_metadata(passage.source_id, today))
     return [{"role":"system","content":prompt},{"role":"user","content":json.dumps(payload,ensure_ascii=False)}]
 
 def citations(answer, passages):
