@@ -10,6 +10,8 @@ import uuid
 from pathlib import Path
 
 from groq import Groq
+from collections import deque
+from speech_core import synthesize
 from rag_core import BM25Index, SemanticIndex, load_public, parse_pdf, retrieve, merge_results, make_messages, citations, topic_context
 
 ROOT=Path(__file__).resolve().parent
@@ -43,6 +45,7 @@ class Workspace:
         self.private=None
         self.private_count=0
         self.owner=None
+        self.speech_requests=deque()
 
     def knowledge(self,mode="fast"):
         with self.lock:
@@ -87,7 +90,7 @@ class Workspace:
                 with self.lock:self._find(cid,mid)["content"]=text
                 return
             client=Groq(api_key=key,timeout=90,max_retries=1)
-            stream=client.chat.completions.create(model=settings["model"],messages=make_messages(question,passages,language,settings.get("style","Simple explanation"),prior if prior else "",allow_general),
+            stream=client.chat.completions.create(model=settings["model"],messages=make_messages(question,passages,language,settings.get("style","Simple explanation"),prior if prior else "",allow_general,voice_mode=settings.get("voice_mode") is True),
                 temperature=.2,stream=True)
             try:
                 for event in stream:
@@ -158,7 +161,7 @@ class Workspace:
             thread.start()
             return {"id":m["id"]}
 
-    def dispatch(self,event,server_key="",default_model="openai/gpt-oss-120b"):
+    def dispatch(self,event,server_key="",default_model="openai/gpt-oss-120b",azure_key="",azure_region=""):
         rid=str(event.get("id",""))[:100]
         def reply(status,body):return {"id":rid,"status":status,"body":body}
         try:
@@ -169,7 +172,7 @@ class Workspace:
             path=parts.path;method=str(event.get("method","GET"));body=event.get("body") or {}
             if not isinstance(body,dict):raise ValueError("Invalid body.")
             if path=="/api/state" and method=="GET":
-                return reply(200,{"chats":self.list_chats(),"server_key":bool(server_key),"default_model":default_model,"knowledge":self.knowledge(parse_qs(parts.query).get("mode",["fast"])[0])})
+                return reply(200,{"chats":self.list_chats(),"server_key":bool(server_key),"azure_voice":bool(azure_key and azure_region),"default_model":default_model,"knowledge":self.knowledge(parse_qs(parts.query).get("mode",["fast"])[0])})
             if path=="/api/chats" and method=="POST":
                 with self.lock:
                     cid=uuid.uuid4().hex;self.chats[cid]={"id":cid,"title":"New conversation","messages":[],"updated":time.time()}
@@ -193,6 +196,26 @@ class Workspace:
             if path=="/api/library/reset" and method=="POST":
                 with self.lock:self.private=None;self.private_count=0
                 return reply(200,self.knowledge())
+            if path=="/api/speech" and method=="POST":
+                if body.get("consent") is not True:raise ValueError("Hosted speech consent is required.")
+                provider=body.get("provider")
+                text=body.get("text")
+                if provider not in ("groq","azure") or not isinstance(text,str) or not text.strip() or len(text)>1000:
+                    raise ValueError("Invalid speech request.")
+                key=str(body.get("api_key") or server_key).strip()
+                if len(key)>500:raise ValueError("Invalid API key.")
+                with self.lock:
+                    now=time.monotonic()
+                    while self.speech_requests and now-self.speech_requests[0][0]>60:self.speech_requests.popleft()
+                    if len(self.speech_requests)>=24 or sum(v for _,v in self.speech_requests)+len(text)>10000:
+                        return reply(429,{"detail":"Voice usage limit reached. Wait one minute or use device voice."})
+                    self.speech_requests.append((now,len(text)))
+                try:
+                    audio=synthesize(provider,text,body.get("locale"),body.get("gender","female"),
+                                     float(body.get("rate",.9)),key,azure_key,azure_region)
+                except ValueError:raise
+                except Exception:return reply(502,{"detail":"Hosted audio is unavailable. Check provider credentials, quota, or device voice."})
+                return reply(200,audio)
             if path=="/api/transcribe" and method=="POST":
                 key=str(body.get("api_key") or server_key).strip()
                 if not key:raise ValueError("Add a Groq API key first.")

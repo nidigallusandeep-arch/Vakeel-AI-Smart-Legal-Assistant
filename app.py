@@ -35,5 +35,5 @@ component=declare_component("vakeel_workspace",path=str(ROOT/"cloud_ui"))
 event=component(reply=st.session_state.reply,key="vakeel_premium",default=None)
 if isinstance(event,dict) and isinstance(event.get("id"),str) and event["id"]!=st.session_state.last_id:
     st.session_state.last_id=event["id"]
-    st.session_state.reply=st.session_state.workspace.dispatch(event,secret("GROQ_API_KEY"),secret("GROQ_MODEL","openai/gpt-oss-120b"))
+    st.session_state.reply=st.session_state.workspace.dispatch(event,secret("GROQ_API_KEY"),secret("GROQ_MODEL","openai/gpt-oss-120b"),secret("AZURE_SPEECH_KEY"),secret("AZURE_SPEECH_REGION"))
     st.rerun()

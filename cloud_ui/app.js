@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const state={active:null,chats:[],messages:[],busy:false,remoteBusy:false,editing:false,key:"",serverKey:false,settings:{language:"English",style:"Simple explanation",mode:"fast",top_k:6,allow_general:true,private_consent:false,source_mode:"official",model:"openai/gpt-oss-120b"},phase:"Retrieving relevant knowledge…",frame:0};
+const state={active:null,chats:[],messages:[],busy:false,remoteBusy:false,editing:false,key:"",serverKey:false,azureVoice:false,settings:{voice_engine:"device",voice_speed:.9,voice_gender:"female",device_voice:"",language:"English",style:"Simple explanation",mode:"fast",top_k:6,allow_general:true,private_consent:false,source_mode:"official",model:"openai/gpt-oss-120b"},phase:"Retrieving relevant knowledge…",frame:0};
 try{Object.assign(state.settings,JSON.parse(window.DSGPTStorage.getItem("vakeel-settings")||"{}"));}catch{}
 state.settings.private_consent=false;state.settings.source_mode="official";
 const topics=[
@@ -79,7 +79,7 @@ function renderHistory(){
  const active=state.chats.find(c=>c.id===state.active);$("active-title").textContent=active?active.title:"";renderComposer();
 }
 $("search").addEventListener("input",renderHistory);
-async function refreshState(){const info=await api("/api/state?mode="+encodeURIComponent(state.settings.mode));state.chats=info.chats;state.serverKey=info.server_key;setKnowledge(info.knowledge);renderHistory();return info;}
+async function refreshState(){const info=await api("/api/state?mode="+encodeURIComponent(state.settings.mode));state.chats=info.chats;state.serverKey=info.server_key;state.azureVoice=!!info.azure_voice;setKnowledge(info.knowledge);renderHistory();return info;}
 async function openChat(id){if(state.busy&&id!==state.active)return;state.active=id;window.DSGPTStorage.setItem("vakeel-active",id||"");state.messages=id?(await api("/api/chats/"+id)).messages:[];state.remoteBusy=state.messages.some(m=>m.status==="generating");state.editing=false;renderHistory();renderMessages(true);closeSidebar();showError("");}
 async function newChat(){if(activeBusy()||state.voiceMode||state.voiceRecording||state.voiceWorking)return;await openChat(null);$("question").focus();}
 $("new").onclick=()=>newChat().catch(e=>showError(e.message));
@@ -91,12 +91,13 @@ async function deleteChat(chat){if(!confirm('Delete "'+chat.title+'"? This canno
 function openSettings(){
  $("language").value=state.settings.language;$("style").value=state.settings.style;$("mode").value=state.settings.mode;$("top-k").value=String(state.settings.top_k);$("model").value=state.settings.model;$("api-key").value=state.key;$("source-mode").value=state.settings.source_mode||"official";$("allow-general").checked=state.settings.allow_general!==false;$("private-consent").checked=state.settings.private_consent===true;
  $("key-note").textContent=state.serverKey?"A server-side Groq key is configured. Leave this blank to use it.":"Enter your key here or configure GROQ_API_KEY in .env. The key stays in memory.";
+ if(typeof loadVoiceSettings==="function")loadVoiceSettings();
  $("settings-dialog").showModal();
 }
 $("settings").onclick=$("engine-chip").onclick=openSettings;
 $("sidebar-language").onchange=()=>{state.settings.language=$("sidebar-language").value;window.DSGPTStorage.setItem("vakeel-settings",JSON.stringify(state.settings));renderComposer();};
 $("close-settings").onclick=$("cancel-settings").onclick=()=>$("settings-dialog").close();
-$("settings-form").onsubmit=async e=>{e.preventDefault();state.settings={language:$("language").value,style:$("style").value,mode:$("mode").value,top_k:Number($("top-k").value),model:$("model").value.trim(),source_mode:$("source-mode").value,allow_general:$("allow-general").checked,private_consent:$("private-consent").checked};state.key=$("api-key").value.trim();window.DSGPTStorage.setItem("vakeel-settings",JSON.stringify(state.settings));$("settings-dialog").close();renderComposer();refreshState().catch(()=>{});toast("Settings saved");};
+$("settings-form").onsubmit=async e=>{e.preventDefault();state.settings={...readVoiceSettings(),language:$("language").value,style:$("style").value,mode:$("mode").value,top_k:Number($("top-k").value),model:$("model").value.trim(),source_mode:$("source-mode").value,allow_general:$("allow-general").checked,private_consent:$("private-consent").checked};state.key=$("api-key").value.trim();window.DSGPTStorage.setItem("vakeel-settings",JSON.stringify(state.settings));$("settings-dialog").close();renderComposer();refreshState().catch(()=>{});toast("Settings saved");};
 $("upload-trigger").onclick=()=>$("upload").click();
 $("upload").onchange=async e=>{
  const files=[...e.target.files];if(!files.length)return;

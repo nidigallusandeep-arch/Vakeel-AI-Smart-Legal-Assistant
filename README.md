@@ -4,7 +4,7 @@ An educational Indian-law RAG assistant. The frontend adapts your DataScienceGPT
 ## Run on your MacBook
 Extract the ZIP to Downloads.
 ```bash
-cd ~/Downloads/Vakeel_AI_Complete
+cd ~/Downloads/Vakeel_AI_Clear_Voice
 python3 -m venv myenv
 source myenv/bin/activate
 python -m pip install -r requirements.txt
@@ -18,7 +18,16 @@ The Streamlit app serves a local custom-component frontend, not an iframe pointe
 ## Hands-free voice conversation
 Click **Voice chat** once and approve recording and Groq transcription. Vakeel AI speaks a greeting in the selected language, then requests microphone permission automatically; no microphone is used during the greeting. Grant browser microphone access, speak a question, and pause for about 1.5 seconds. Web Audio estimates the speech level and automatically ends a turn after silence. Groq transcribes the recording and the RAG assistant generates a response. Browser speech synthesis reads the answer in segments; after speech finishes, the microphone opens for the next question. **End voice chat** stops recording/playback and requests cancellation of ongoing generation. If the page becomes hidden, voice mode stops. Idle microphone turns end after about 12 seconds without speech and each recording is bounded to 45 seconds. Press the mic's Send button if automatic detection does not work. The standalone mic supports one-shot dictation without automatically restarting the conversation.
  
-Speech uses the device/browser voice library. Select English, Telugu or Hindi in Settings. A matching Telugu/Hindi installed voice is required for automatic spoken replies; browser audio/autoplay and microphone iframe permissions vary. If speech playback fails, voice mode stops rather than listening while a reply may still be playing. Press Listen on a response for manual replay and use **Stop audio** near the composer to interrupt it, or use the native_app.py fallback for microphone access. There is no hidden always-on recorder. Audio already submitted to Groq cannot be recalled; don't share confidential material. This is sequential turn-taking, not full-duplex interruption.
+Speech defaults to the device/browser voice library. In Settings → Voice and audio quality, select an available device voice, slower clear speed, and Test voice. The assistant removes citation markers and formatting for speech, prefers natural/enhanced matching device voices, splits responses into short natural sentences and uses concise spoken replies. Device voices are supplied by the browser/OS and may use local or remote synthesis services.
+ 
+### Optional natural hosted audio
+- **Groq natural English:** choose Groq and a male or female voice. Reuses your configured Groq key; output is real WAV audio, not browser speech. The English Orpheus model has a 200-character input limit, so segments are capped at 180. It speaks at its native speed. Telugu/Hindi fall back to an installed matching device voice.
+- **Azure neural Telugu, Hindi and Indian English:** optional, requires your own Azure Speech resource credentials. Configure both `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` in .env or Streamlit Cloud Secrets. Use the region shown on your Speech resource (e.g. centralindia only if that is your resource region). Select Azure neural in Settings. Voices are Shruti/Mohan (Telugu), Swara/Madhur (Hindi), Neerja/Prabhat (Indian English). Speed is applied with SSML.
+- For cloud speech the app asks for permission before sending spoken answer text to the chosen provider. These services may charge for usage and have regional/plan limits. If unavailable, use the device voice. For longer answers there is a hosted speech text cap of 4,500 characters; the complete written answer stays visible. The backend applies per-session hosted speech request/character limits; they are not global rate limiting or authentication.
+- Test voice previews the selected language using the settings currently displayed. In a browser, microphone access, Web Audio playback and device voices depend on site permissions. No real provider or audible output has been verified in the development environment. Native app fallback retains its original device speech controls.
+- Documentation: [Groq speech](https://console.groq.com/docs/text-to-speech), [Azure Speech REST](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech), [Azure supported voices](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support).
+ 
+ Select English, Telugu or Hindi in Settings. A matching Telugu/Hindi installed voice is required for automatic spoken replies; browser audio/autoplay and microphone iframe permissions vary. If speech playback fails, voice mode stops rather than listening while a reply may still be playing. Press Listen on a response for manual replay and use **Stop audio** near the composer to interrupt it, or use the native_app.py fallback for microphone access. There is no hidden always-on recorder. Audio already submitted to Groq cannot be recalled; don't share confidential material. This is sequential turn-taking, not full-duplex interruption.
  
 ## Main features
 - A clearer conversational prompt gives direct answers, uses the selected language, and asks for missing legal context rather than guessing. Short follow-up chains retain the most recent explicit topic; new questions are handled independently. Failed voice requests no longer replay an old answer.
@@ -35,9 +44,9 @@ If you already pushed the earlier Vakeel AI project, do not initialize a second 
 
 ```bash
 cd ~/Downloads/Vakeel_AI_Voice
-ditto ~/Downloads/Vakeel_AI_Complete .
+ditto ~/Downloads/Vakeel_AI_Clear_Voice .
 git status
-git add app.py native_app.py rag_core.py workspace.py cloud_ui data tests README.md TEST_RESULTS.md requirements.txt requirements-semantic.txt .env.example .gitignore .streamlit
+git add app.py native_app.py rag_core.py workspace.py speech_core.py cloud_ui data tests README.md TEST_RESULTS.md requirements.txt requirements-semantic.txt .env.example .gitignore .streamlit
 git --no-pager diff --cached --name-only
 git commit -m "Upgrade Vakeel AI chatbot and voice features"
 git pull --rebase origin main
@@ -57,10 +66,13 @@ Do not expose a production key publicly without authorization/rate limits. Keep 
 ## Legal and privacy limits
 Educational prototype only. The supplied corpus is not a complete or legally validated current-law database. Verify statute versions, effective dates, jurisdiction, and authoritative text. Citation IDs indicate retrieved passages rather than independently validated legal claims. Avoid sensitive uploads and check external provider processing and retention policies. Before public use, add authentication, access and rate limits, professional legal evaluation, monitoring and privacy safeguards. Do not enter confidential legal documents without appropriate authorization.
 
-## Voice feature verification
+## Composer and voice feature verification
 
 | Feature | Verification | Result |
 | --- | --- | --- |
+| Redesigned composer | HTML ID and JS syntax checks (visual browser validation pending) | Passed |
+| Speech cleanup and voice preference | JavaScript helper tests | Passed |
+| Hosted speech consent, credentials and playback | Mocked Python/JS tests | Passed |
 | Voice greeting | Simulated spoken output before recording | Passed |
 | Automatic microphone activation | Simulated permission and recording | Passed |
 | Automatic question submission | Silence detector and simulated transcription | Passed |
@@ -78,5 +90,6 @@ PYTHONPATH=. python -m unittest discover -s tests -v
 node tests/test_cloud_frontend.cjs
 node tests/test_voice_detector.cjs
 node tests/test_voice_loop.cjs
+node tests/test_voice_quality.cjs
 ```
 Tests use a provider substitute, not a live credential. Microphone, speech, full browser layout and cloud runtime must still be tested by the user.
