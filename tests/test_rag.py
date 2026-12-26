@@ -43,6 +43,23 @@ class RetrievalTests(unittest.TestCase):
         self.assertNotIn("What is Python?",payload[1]["content"])
         self.assertIn("Telugu",payload[1]["content"])
 
+    def test_followup_chain_and_new_topic(self):
+        history=[{"role":"user","content":"What is BNS?"},{"role":"assistant","content":"Earlier answer"},
+                 {"role":"user","content":"Tell me more"}]
+        question="Give an example"
+        anchor=topic_context(history,question)
+        self.assertEqual(anchor,"What is BNS?")
+        self.assertIn("Bharatiya Nyaya Sanhita",retrieve(self.idx,question,anchor)[0].title)
+        self.assertEqual(topic_context(history,"What is a confusion matrix?"),"")
+        self.assertEqual(topic_context(history,"Give an example of Python"),"")
+        self.assertEqual(topic_context(history,"ఉదాహరణ ఇవ్వండి"),"What is BNS?")
+        self.assertNotIn("What is BNS?",make_messages("Give an example of Python",[],"English","Simple","What is BNS?")[1]["content"])
+
+    def test_multilingual_domestic_violence_retrieval(self):
+        for q in ["గృహ హింస అంటే ఏమిటి?", "घरेलू हिंसा क्या है?"]:
+            with self.subTest(q=q):
+                self.assertIn("Protection of Women from Domestic Violence",retrieve(self.idx,q)[0].title)
+
     def test_invalid_pdf(self):
         with self.assertRaises(ValueError):parse_pdf("not.pdf",b"<html>not pdf</html>")
 

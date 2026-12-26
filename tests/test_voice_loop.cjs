@@ -1,6 +1,6 @@
 const fs=require("fs"),vm=require("vm"),assert=require("assert"),path=require("path");
 const script=fs.readFileSync(path.join(__dirname,"../cloud_ui/voice.js"),"utf8");
-const events=[],nodes={},winEvents={};let captures=0,stopped=0,frames=0;
+const events=[],nodes={},winEvents={};let captures=0,stopped=0,frames=0;let playbackDelay=1,pendingSpeech=null;const spoken=[];let failGeneration=false;
 function node(id){return nodes[id]??=( {textContent:"",hidden:false,disabled:false,setAttribute(){},classList:{toggle(){}}});}
 const state={settings:{language:"English"},key:"test-key",serverKey:false,messages:[],busy:false,active:null};
 class AudioContext {
@@ -18,7 +18,7 @@ class MediaRecorder {
 }
 class FileReader {readAsDataURL(){this.result="data:audio/webm;base64,YXVkaW8=";setTimeout(()=>this.onload?.(),0);}}
 class SpeechSynthesisUtterance {constructor(text){this.text=text;}}
-const synth={getVoices:()=>[{lang:"en-IN"}],cancel(){},resume(){},speak(u){events.push("speak");u.onstart?.();setTimeout(()=>u.onend?.(),1);}};
+const synth={getVoices:()=>[{lang:"en-IN"}],cancel(){if(pendingSpeech!==null){clearTimeout(pendingSpeech);pendingSpeech=null;}},resume(){},speak(u){events.push("speak");spoken.push(u.text);u.onstart?.();pendingSpeech=setTimeout(()=>{pendingSpeech=null;u.onend?.();},playbackDelay);}};
 const navigator={mediaDevices:{async getUserMedia(){captures++;events.push("mic"+captures);return {getTracks:()=>[{stop(){stopped++;}}]};}}};
 const document={hidden:false,addEventListener(){}};
 const window={AudioContext,MediaRecorder,SpeechSynthesisUtterance,speechSynthesis:synth,
@@ -28,15 +28,50 @@ const context={window,navigator,document,state,MediaRecorder,AudioContext,Speech
  performance,console,setTimeout,clearTimeout,requestAnimationFrame:cb=>setTimeout(()=>cb(performance.now()+100),1),cancelAnimationFrame:clearTimeout,
  $:node,renderComposer(){},activeBusy:()=>false,showError:e=>errors.push(e),toast(){},openSettings(){},confirm:()=>true,
  async api(url){if(url==="/api/transcribe"){events.push("transcribe");return {text:"What is BNS?"};}return {};},
- async start(q){events.push("generate");assert.equal(q.question,"What is BNS?");state.messages=[{role:"assistant",status:"done",content:"Test answer."}];}};
+ async start(q){events.push("generate");assert.equal(q.question,"What is BNS?");if(failGeneration)return null;state.messages=[{id:"answer-"+captures,role:"assistant",status:"done",content:"Test answer."}];return state.messages[0].id;}};
 vm.createContext(context);vm.runInContext(script,context);
 (async()=>{
  const loop=nodes["voice-chat"].onclick();
  for(let i=0;i<100;i++){if(captures>=2)break;await new Promise(r=>setTimeout(r,10));}
  assert(captures>=2,"Listening should resume after speech");
- assert.deepEqual(events.slice(0,5),["mic1","transcribe","generate","speak","mic2"]);
+ assert.deepEqual(events.slice(0,6),["speak","mic1","transcribe","generate","speak","mic2"]);
+ assert.match(spoken[0],/Welcome to Vakeel AI/);assert.equal(spoken[1],"Test answer.");
  await nodes["voice-chat"].onclick();
  await loop;
  assert.equal(state.voiceMode,false);assert(stopped>=2);assert.equal(errors.length,0);
- console.log("PASS: voice activation → microphone → automatic transcription → generation → spoken reply → next turn → stop");
+ console.log("PASS: spoken greeting precedes microphone; auto transcription, generation, spoken reply, microphone restart, stop");
+ // Manual message playback uses the same speech engine and never opens the mic.
+ const before=captures;
+ assert.equal(await vm.runInContext('readAloud("Read the answer aloud.")',context),true);
+ assert.equal(spoken.at(-1),"Read the answer aloud.");assert.equal(captures,before);
+ assert.equal(state.readingAloud,false);
+ // Stop a manual replay while the utterance is still playing.
+ playbackDelay=5000;
+ const replay=vm.runInContext('readAloud("Long answer.")',context);
+ assert.equal(nodes["voice-chat"].textContent,"Stop audio");
+ await nodes["voice-chat"].onclick();
+ assert.equal(await replay,false);assert.equal(state.readingAloud,false);assert.equal(captures,before);
+ console.log("PASS: manual read aloud and stop audio");
+ // Stop during greeting: the microphone must never start.
+ const greet=nodes["voice-chat"].onclick();
+ assert.equal(state.voiceMode,true);
+ await nodes["voice-chat"].onclick();
+ await greet;
+ assert.equal(captures,before);assert.equal(state.voiceMode,false);
+ console.log("PASS: stop during greeting prevents microphone activation");
+ state.settings.language="Telugu";assert.match(vm.runInContext('voiceGreeting()',context),/నమస్కారం/);
+ state.settings.language="Hindi";assert.match(vm.runInContext('voiceGreeting()',context),/नमस्ते/);
+ state.settings.language="Telugu";playbackDelay=1;
+ const missingVoice=await vm.runInContext('readAloud("తెలుగు")',context);
+ assert.equal(missingVoice,false);assert.match(nodes["voice-status"].textContent,/No matching voice/);
+ assert.equal(captures,before);
+ console.log("PASS: language-specific greetings and unavailable-voice feedback");
+ // If a new question fails, do not play the previous successful answer.
+ state.settings.language="English";failGeneration=true;playbackDelay=1;
+ const speechCount=spoken.length, previousCaptures=captures;
+ await nodes["voice-chat"].onclick();
+ assert.equal(spoken.length,speechCount+1,"Only the greeting, not a stale previous answer");
+ assert.equal(captures,previousCaptures+1);assert.equal(state.voiceMode,false);
+ assert.match(nodes["voice-status"].textContent,/No completed reply/);
+ console.log("PASS: failed question never replays an old answer");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,14 +1,14 @@
 /* Consent-based, turn-by-turn voice mode. No listening while AI audio plays. */
 "use strict";
-state.voiceMode=false;state.voiceRecording=false;state.voiceWorking=false;
+state.voiceMode=false;state.voiceRecording=false;state.voiceWorking=false;state.readingAloud=false;
 let voiceEpoch=0,recorder=null,voiceStream=null,voiceContext=null,frame=null,hardTimer=null,recordDiscard=false,speechFinish=null,speechCancel=false,manualBusy=false;
 const mic=$("mic"),voiceButton=$("voice-chat"),voiceStatus=$("voice-status");
 function voiceNote(text){voiceStatus.textContent=text;voiceStatus.hidden=!text;}
 function refreshVoice(){
- voiceButton.setAttribute("aria-pressed",String(state.voiceMode));
- voiceButton.textContent=state.voiceMode?"End voice chat":"Voice chat";
+ voiceButton.setAttribute("aria-pressed",String(state.voiceMode||state.readingAloud));
+ voiceButton.textContent=state.voiceMode?"End voice chat":state.readingAloud?"Stop audio":"Voice chat";
  mic.classList.toggle("recording",state.voiceRecording);mic.textContent=state.voiceRecording?"■ Send":"🎙";
- mic.disabled=state.voiceMode&&!state.voiceRecording||manualBusy&&!state.voiceRecording;
+ mic.disabled=state.readingAloud||state.voiceMode&&!state.voiceRecording||manualBusy&&!state.voiceRecording;
  renderComposer();
 }
 function closeMic(){
@@ -24,14 +24,19 @@ function stopRecording(discard=false){
  else closeMic();
 }
 function stopVoice(){
- voiceEpoch++;state.voiceMode=false;manualBusy=false;state.voiceWorking=false;
+ const wasVoice=state.voiceMode||state.voiceWorking;
+ voiceEpoch++;state.voiceMode=false;manualBusy=false;state.voiceWorking=false;state.readingAloud=false;
  stopRecording(true);speechCancel=true;
  if(window.speechSynthesis)window.speechSynthesis.cancel();
  if(speechFinish)speechFinish(false);
  refreshVoice();voiceNote("");
- if(state.busy&&state.active)api("/api/chats/"+state.active+"/stop",{method:"POST",body:"{}"}).catch(()=>{});
+ if(wasVoice&&state.busy){state.stopRequested=true;if(state.active)api("/api/chats/"+state.active+"/stop",{method:"POST",body:"{}"}).catch(()=>{});}
 }
 function speechLanguage(){return state.settings.language==="Telugu"?"te-IN":state.settings.language==="Hindi"?"hi-IN":"en-IN";}
+function voiceGreeting(){
+ const greetings={English:"Hello! Welcome to Vakeel AI. I can help you understand Indian law. Ask your question when I finish speaking.",Telugu:"నమస్కారం! వకీల్ ఏఐకి స్వాగతం. భారతీయ చట్టాల గురించి మీ ప్రశ్న అడగండి.",Hindi:"नमस्ते! वकील एआई में आपका स्वागत है। भारतीय कानून के बारे में अपना सवाल पूछिए।"};
+ return greetings[state.settings.language]||greetings.English;
+}
 function speechParts(input){
  const text=String(input).replace(/\[S\d+\]/g,"").replace(/https?:\/\/\S+/g,"").replace(/[*#`]/g,"").replace(/\s+/g," ").trim().slice(0,12000);
  const parts=[];let rest=text;
@@ -44,6 +49,7 @@ async function speak(text,epoch=voiceEpoch){
  speechCancel=false;synth.cancel();
  const lang=speechLanguage();let voices=synth.getVoices();
  if(!voices.length){await new Promise(resolve=>setTimeout(resolve,500));voices=synth.getVoices();}
+ if(epoch!==voiceEpoch||speechCancel)return false;
  const voice=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().split("-")[0]===lang.split("-")[0]);
  if(!voice&&lang!=="en-IN"){voiceNote("No matching voice is installed for "+state.settings.language+". Choose English or install a matching browser/OS voice.");return false;}
  const parts=speechParts(text);if(!parts.length)return false;
@@ -63,6 +69,14 @@ async function speak(text,epoch=voiceEpoch){
    if(!ok){if(epoch===voiceEpoch)voiceNote("Audio playback was blocked or unavailable. Check your browser and voice settings, or use Listen on the response.");return false;}
  }
  voiceNote("");return true;
+}
+async function readAloud(text){
+ if(state.voiceMode||state.voiceRecording||state.voiceWorking||activeBusy()){toast("End voice chat or generation before replaying a message.");return false;}
+ if(state.readingAloud){stopVoice();}
+ const epoch=++voiceEpoch;state.readingAloud=true;refreshVoice();
+ try{window.speechSynthesis?.resume();return await speak(text,epoch);}
+ catch(e){if(epoch===voiceEpoch)voiceNote("Read aloud failed. Check your audio settings.");return false;}
+ finally{if(epoch===voiceEpoch){state.readingAloud=false;refreshVoice();}}
 }
 function canRecord(){
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){showError("Microphone unavailable. Try Chrome with HTTPS or the included native_app.py.");return false;}
@@ -134,9 +148,9 @@ async function voiceLoop(epoch){
    const text=await transcribe(blob,epoch);
    if(!text||epoch!==voiceEpoch){voiceNote("No speech was transcribed.");return;}
    voiceNote("Vakeel AI is thinking…");
-   await start({question:text.slice(0,4000)});
+   const answerId=await start({question:text.slice(0,4000)});
    if(epoch!==voiceEpoch||!state.voiceMode)return;
-   const answer=state.messages.at(-1);
+   const answer=answerId?state.messages.find(m=>m.id===answerId):null;
    if(answer?.role!=="assistant"||answer.status!=="done"||!answer.content){voiceNote("No completed reply. Restart voice chat to try again.");return;}
    if(!await speak(answer.content,epoch))return;
    await new Promise(resolve=>setTimeout(resolve,350));
@@ -145,17 +159,22 @@ async function voiceLoop(epoch){
  finally{if(epoch===voiceEpoch){state.voiceMode=false;closeMic();refreshVoice();}}
 }
 voiceButton.onclick=async()=>{
- if(state.voiceMode){stopVoice();return;}
+ if(state.voiceMode||state.readingAloud){stopVoice();return;}
  if(activeBusy()||manualBusy||state.voiceRecording||!canRecord())return;
  if(!confirm("Start voice chat? Your microphone will record only during your turns and audio will be sent to Groq for transcription. Click End voice chat to stop. Do not share confidential information."))return;
- voiceEpoch++;state.voiceMode=true;speechCancel=false;refreshVoice();
+ const epoch=++voiceEpoch;state.voiceMode=true;speechCancel=false;refreshVoice();
  // Establish speech permission during the user gesture on browsers that require it.
  if(window.speechSynthesis){try{window.speechSynthesis.resume();}catch{}}
- await voiceLoop(voiceEpoch);
+ // Speak before requesting microphone access; never record the AI greeting.
+ let greeted=false;
+ try{greeted=await speak(voiceGreeting(),epoch);}catch(e){if(epoch===voiceEpoch)voiceNote("Greeting audio unavailable.");}
+ if(epoch!==voiceEpoch||!state.voiceMode)return;
+ if(!greeted){voiceNote("Greeting audio unavailable. Check the selected browser voice. You can still ask a question.");}
+ await voiceLoop(epoch);
 };
 mic.onclick=async()=>{
  if(state.voiceRecording){voiceNote("Sending recording…");stopRecording(false);return;}
- if(state.voiceMode||activeBusy()||manualBusy||!canRecord())return;
+ if(state.voiceMode||state.readingAloud||activeBusy()||manualBusy||!canRecord())return;
  if(!confirm("Record and send your audio to Groq for transcription?"))return;
  manualBusy=true;state.voiceWorking=true;const epoch=++voiceEpoch;refreshVoice();
  try{
@@ -166,6 +185,6 @@ mic.onclick=async()=>{
  }catch(e){showError(e.message||"Voice recording failed.");}
  finally{if(epoch===voiceEpoch){manualBusy=false;state.voiceWorking=false;closeMic();refreshVoice();}}
 };
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&(state.voiceMode||state.voiceRecording))stopVoice();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&(state.voiceMode||state.voiceRecording||state.voiceWorking||state.readingAloud))stopVoice();});
 window.addEventListener("pagehide",stopVoice);
 refreshVoice();

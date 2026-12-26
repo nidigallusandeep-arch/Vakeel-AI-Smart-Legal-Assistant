@@ -1,4 +1,4 @@
-"""Vakeel AI — native Streamlit workspace. Run: streamlit run app.py"""
+"""Vakeel AI — native Streamlit workspace. Run: streamlit run native_app.py"""
 import hashlib
 import json
 import os
@@ -11,7 +11,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from groq import Groq
 from rag_core import (BM25Index, SemanticIndex, load_public, parse_pdf,
-                      retrieve, merge_results, make_messages, citations)
+                      retrieve, merge_results, make_messages, citations, topic_context)
 
 try:
     from dotenv import load_dotenv
@@ -268,7 +268,7 @@ if question:
     if not api_key:
         st.warning("Add a Groq API key in AI settings, then send your question again.")
     elif question:
-        prior=next((m["content"] for m in reversed(messages) if m["role"]=="user"),"")
+        prior=topic_context(messages,question)
         messages.append({"role":"user","content":question})
         if chat["title"]=="New conversation":chat["title"]=question[:65]
         with st.chat_message("user"):st.markdown(question)

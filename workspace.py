@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 
 from groq import Groq
-from rag_core import BM25Index, SemanticIndex, load_public, parse_pdf, retrieve, merge_results, make_messages, citations
+from rag_core import BM25Index, SemanticIndex, load_public, parse_pdf, retrieve, merge_results, make_messages, citations, topic_context
 
 ROOT=Path(__file__).resolve().parent
 CORPUS=ROOT/"data"/"Vakeel_AI_Lightweight_RAG_Dataset.zip"
@@ -147,7 +147,7 @@ class Workspace:
                 if not q or len(q)>4000:raise ValueError("Enter a question under 4,000 characters.")
                 del messages[target:]
             if not q or len(q)>4000:raise ValueError("Enter a question under 4,000 characters.")
-            prior=next((m["content"] for m in reversed(messages) if m["role"]=="user"),"")
+            prior=topic_context(messages,q)
             messages.append(message("user",q))
             m=message("assistant",status="generating");messages.append(m)
             if chat["title"]=="New conversation":chat["title"]=q[:80]

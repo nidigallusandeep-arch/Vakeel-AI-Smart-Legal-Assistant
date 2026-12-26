@@ -36,7 +36,7 @@ $("overlay").onclick=closeSidebar;
 window.addEventListener("resize",()=>{if(innerWidth>700)closeSidebar();});
 function activeBusy(){return state.busy||state.remoteBusy;}
 function renderComposer(){
-  const busy=activeBusy(),blocked=busy||state.voiceMode||state.voiceRecording||state.voiceWorking;$("send").hidden=busy;$("stop").hidden=!busy;$("question").disabled=blocked;
+  const busy=activeBusy(),blocked=busy||state.voiceMode||state.voiceRecording||state.voiceWorking||state.readingAloud;$("send").hidden=busy;$("stop").hidden=!busy;$("question").disabled=blocked;
   $("send").disabled=blocked||!$("question").value.trim();$("new").disabled=blocked;
   $("composer-context").textContent=state.settings.language+" · "+state.settings.style;
   $("sidebar-language").value=state.settings.language;
@@ -203,7 +203,7 @@ function renderMessage(m){
  if(m.status==="stopped")main.append(el("div","notice","Generation stopped. You can regenerate this response."));
  if(m.status!=="generating"){
   const actions=el("div","message-actions");
-  if(m.role==="assistant"){actions.append(button("⧉ Copy","",()=>copyText(m.content),"Copy response"),button("↻ Regenerate","",()=>regenerate(m),"Regenerate response"),button("▶ Listen","",()=>{if(state.voiceMode||state.voiceRecording||state.voiceWorking){toast("End voice chat before replaying a message.");return;}speak(m.content);},"Read aloud"));}
+  if(m.role==="assistant"){actions.append(button("⧉ Copy","",()=>copyText(m.content),"Copy response"),button("↻ Regenerate","",()=>regenerate(m),"Regenerate response"),button("▶ Listen","",()=>readAloud(m.content),"Read aloud"));}
   else actions.append(button("✎ Edit","",()=>editMessage(m,node),"Edit message"));
   for(const b of actions.querySelectorAll("button"))b.disabled=activeBusy();
   main.append(actions);
@@ -223,12 +223,13 @@ function editMessage(m,node){if(activeBusy()||state.voiceMode||state.voiceRecord
  controls.append(button("Cancel","secondary",()=>{state.editing=false;renderMessages();}),button("Save & send","primary",()=>{if(field.value.trim()){const position=state.messages.findIndex(x=>x.id===m.id);if(position<state.messages.length-2&&!confirm("Editing this question will replace the later conversation. Continue?"))return;state.editing=false;start({question:field.value.trim(),edit_id:m.id});}}));main.append(field,controls);field.focus();}
 function regenerate(m){if(activeBusy()||state.voiceMode||state.voiceRecording||state.voiceWorking)return;const index=state.messages.findIndex(x=>x.id===m.id);if(index<state.messages.length-1&&!confirm("Regenerating this answer will replace the later messages. Continue?"))return;start({regenerate_id:m.id});}
 async function start(payload){
- if(activeBusy())return;state.busy=true;state.stopRequested=false;state.editing=false;showError("");renderComposer();closeSidebar();
+ if(activeBusy())return null;
+ let mid=null,failed=false;state.busy=true;state.stopRequested=false;state.editing=false;showError("");renderComposer();closeSidebar();
  try{
   if(!state.active){const chat=await api("/api/chats",{method:"POST",body:"{}"});state.active=chat.id;window.DSGPTStorage.setItem("vakeel-active",chat.id);}
   const id=state.active;const response=await fetch("/api/chats/"+id+"/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...state.settings,api_key:state.key,...payload})});
   if(!response.ok){let error=await response.json().catch(()=>({}));throw Error(error.detail||"Failed to start response.");}
-  const reader=response.body.getReader(),decoder=new TextDecoder();let pending="",mid=null;
+  const reader=response.body.getReader(),decoder=new TextDecoder();let pending="";
   async function handle(event){
    if(event.type==="start"){
     mid=event.id;const chat=await api("/api/chats/"+id);state.messages=chat.messages;
@@ -245,12 +246,16 @@ async function start(payload){
    let pos;while((pos=pending.indexOf("\n"))>=0){const line=pending.slice(0,pos);pending=pending.slice(pos+1);if(line.trim())await handle(JSON.parse(line));}
    if(done){if(pending.trim())await handle(JSON.parse(pending));break;}
   }
- }catch(error){showError(error.message||"Connection interrupted. Retry the answer.");}
+ }catch(error){failed=true;showError(error.message||"Connection interrupted. Retry the answer.");}
  finally{
   state.busy=false;try{if(state.active){const chat=await api("/api/chats/"+state.active);state.messages=chat.messages;state.remoteBusy=state.messages.some(m=>m.status==="generating");}await refreshState();}catch{}renderMessages(true);if(!state.voiceMode)$("question").focus();
  }
+ const completed=state.messages.find(m=>m.id===mid&&m.role==="assistant"&&m.status==="done"&&m.content);
+ return !failed&&completed?completed.id:null;
 }
-$("composer").onsubmit=e=>{e.preventDefault();const question=$("question").value.trim();if(!question||activeBusy()||state.voiceMode||state.voiceRecording||state.voiceWorking)return;$("question").value="";resizeInput();start({question});};
+$("composer").onsubmit=async e=>{e.preventDefault();const question=$("question").value.trim();if(!question||activeBusy()||state.voiceMode||state.voiceRecording||state.voiceWorking)return;$("question").value="";resizeInput();const result=await start({question});
+ if(!result&&!state.messages.some(m=>m.role==="user"&&m.content===question)&&!$("question").value){$("question").value=question;resizeInput();renderComposer();}
+};
 $("stop").onclick=async()=>{state.stopRequested=true;if(!state.active)return;$("stop").disabled=true;$("stop").textContent="Stopping…";try{await api("/api/chats/"+state.active+"/stop",{method:"POST",body:"{}"});if(!state.busy){const chat=await api("/api/chats/"+state.active);state.messages=chat.messages;state.remoteBusy=false;renderMessages();}}catch(e){showError(e.message);$("stop").disabled=false;}};
 async function bootstrap(){try{const info=await refreshState();if(!window.DSGPTStorage.getItem("vakeel-settings")&&info.default_model)state.settings.model=info.default_model;const active=window.DSGPTStorage.getItem("vakeel-active");if(active&&state.chats.some(c=>c.id===active))await openChat(active);else renderMessages();renderComposer();}catch(e){showError("Unable to connect to the Streamlit workspace. "+e.message);}}
 bootstrap();
