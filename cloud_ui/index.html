@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Vakeel AI — Legal workspace</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./vendor/marked.umd.js" defer></script>
+  <script src="./bridge.js" defer></script>
+  <script src="./app.js" defer></script>
+  <script src="./voice-detector.js" defer></script>
+  <script src="./voice.js" defer></script>
+</head>
+<body>
+  <div id="shell" class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Conversations">
+      <div class="brand"><div class="mark legal-mark" aria-hidden="true">⚖</div><div><strong>Vakeel<span> AI</span></strong><small>Legal workspace</small></div><button class="icon-btn collapse" id="collapse" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button></div>
+      <button id="new" class="new-chat"><span class="plus">＋</span> New chat <kbd>⌘ K</kbd></button>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search" placeholder="Search conversations" aria-label="Search conversations"></label>
+      <div class="history-label">Conversations</div>
+      <div id="history" class="history"></div>
+      <div class="side-bottom">
+        <div id="kb-summary" class="kb-summary"><span class="signal"></span><div><strong>Knowledge base</strong><small>Indexes on first question</small></div></div>
+        <label class="sidebar-language"><span>Language</span><select id="sidebar-language" aria-label="Chat language"><option>English</option><option>Telugu</option><option>Hindi</option><option>English + Telugu</option></select></label>
+        <button id="theme" class="side-action"><span id="theme-icon">☀</span><span id="theme-label">Light mode</span></button>
+        <button id="settings" class="side-action"><span>⚙</span> Settings <span class="subtle right">⌘ ,</span></button>
+      </div>
+    </aside>
+    <div id="overlay" class="overlay" hidden></div>
+    <main class="main">
+      <header class="header">
+        <div class="header-left"><button id="expand" class="icon-btn expand" aria-label="Open sidebar" title="Open sidebar">☰</button><span class="header-title">Legal workspace</span><span id="active-title" class="active-title"></span></div>
+        <button id="engine-chip" class="engine-chip" title="Open retrieval settings"><span class="signal"></span><span id="engine-label">Fast retrieval</span></button>
+      </header>
+      <div id="scroll" class="scroll">
+        <section id="welcome" class="welcome">
+          <div class="welcome-head">
+            <div class="welcome-emblem" aria-hidden="true"><div class="mark large legal-mark">⚖</div></div>
+            <h1>Welcome to <span>Vakeel AI</span></h1>
+            <p>Your personal AI legal information assistant.</p>
+          </div>
+          <div class="section-title"><h2>Explore legal topics</h2><span>Choose a topic to begin</span></div>
+          <div id="topics" class="topic-grid"></div>
+        </section>
+        <section id="messages" class="messages" aria-live="polite"></section>
+      </div>
+      <div class="composer-area">
+        <div id="error" class="error-bar" role="alert" hidden></div>
+        <form id="composer" class="composer">
+          <textarea id="question" rows="1" maxlength="4000" placeholder="Ask a question about Indian law…" aria-label="Message Vakeel AI"></textarea>
+          <div class="composer-tools"><span id="composer-context" class="composer-context">English · Simple explanation</span><span class="hint">Shift + Enter for a new line</span><button id="mic" class="voice-control" type="button" aria-label="Dictate voice question" title="Dictate voice question">🎙</button><button id="voice-chat" class="voice-control" type="button" aria-pressed="false">Voice chat</button><button id="send" class="send" type="submit" aria-label="Send message" title="Send message">↑</button><button id="stop" class="stop" type="button" aria-label="Stop generating" hidden><span class="stop-square"></span> Stop</button></div>
+        </form>
+        <div id="voice-status" class="voice-status" aria-live="polite" hidden></div><div class="composer-note">Legal information, not legal advice. Verify applicable law and important details.</div>
+      </div>
+    </main>
+  </div>
+  <dialog id="settings-dialog" class="dialog">
+    <form id="settings-form" class="dialog-inner">
+      <div class="dialog-heading"><div><h2>Workspace settings</h2><p>Configure your AI assistant and knowledge sources.</p></div><button type="button" class="icon-btn" id="close-settings" aria-label="Close settings">×</button></div>
+      <div class="settings-grid">
+        <label>Language<select id="language"><option>English</option><option>Telugu</option><option>Hindi</option><option>English + Telugu</option></select></label>
+        <label>Response style<select id="style"><option>Simple explanation</option><option>Detailed explanation</option><option>Document explanation</option></select></label>
+        <label>Retrieval engine<select id="mode"><option value="fast">Fast · BM25 keyword search</option><option value="hybrid">Hybrid · FAISS + BM25</option></select></label>
+        <label>Relevant passages<select id="top-k"><option>3</option><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
+      </div>
+      <label>Knowledge source<select id="source-mode"><option value="official">Official reference collection</option><option value="private">My uploaded PDFs</option><option value="both">Both</option></select></label><label class="check-row"><input id="allow-general" type="checkbox" checked> Answer beyond the knowledge base (labeled general information)</label><label class="check-row"><input id="private-consent" type="checkbox"> Allow relevant uploaded text to be sent to Groq</label><label>Groq model ID<input id="model" placeholder="openai/gpt-oss-120b" required maxlength="200"></label>
+      <label>Groq API key<input id="api-key" type="password" autocomplete="off" placeholder="Use .env or enter a key for this session"></label>
+      <p id="key-note" class="field-note">The key is not stored in chat history or browser storage.</p>
+      <div class="dataset-panel">
+        <div><strong>Knowledge source</strong><small id="dataset-name">Indian legal reference collection</small></div>
+        <button id="upload-trigger" class="upload-btn" type="button">Upload documents</button><input hidden type="file" id="upload" multiple accept=".pdf">
+        <button id="reset-library" class="text-btn" type="button">Remove uploaded documents</button>
+        <p id="upload-status" class="field-note" aria-live="polite">Up to 4 text-based PDFs, 8 MB total. Uploaded documents stay in this session. Avoid confidential data.</p>
+      </div>
+      <div class="dialog-actions"><button id="cancel-settings" type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save settings</button></div>
+    </form>
+  </dialog>
+  <dialog id="rename-dialog" class="dialog narrow">
+    <form id="rename-form" class="dialog-inner">
+      <div class="dialog-heading"><h2>Rename conversation</h2><button id="close-rename" class="icon-btn" type="button" aria-label="Close rename">×</button></div>
+      <label>Conversation title<input id="rename-title" maxlength="100" required></label>
+      <div class="dialog-actions"><button class="secondary" id="cancel-rename" type="button">Cancel</button><button class="primary" type="submit">Rename</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
