@@ -1,4 +1,0 @@
-streamlit>=1.45,<2
-groq>=0.20,<2
-pypdf>=5,<7
-python-dotenv>=1,<2
