@@ -428,6 +428,10 @@ AUTH = re.compile(
 # IMPROVED LEGAL RETRIEVAL
 # =====================================================
 
+def banking_intent(query):
+    return bool(BANK.search(query) and (FRAUD.search(query) or AUTH.search(query)))
+
+
 def prioritise_banking(
     passages,
     query,
@@ -435,10 +439,7 @@ def prioritise_banking(
     k
 ):
 
-    if not (
-        BANK.search(query)
-        and FRAUD.search(query)
-    ):
+    if not banking_intent(query):
 
         return ordinary
 
@@ -517,6 +518,14 @@ def prioritise_banking(
 # =====================================================
 
 EFFECTIVE_DATES = {
+    "UPDATE-LABOUR-MINIMUM-WAGE": (date(2025, 11, 21), None),
+    "UPDATE-LABOUR-WAGES-17": (date(2025, 11, 21), None),
+    "UPDATE-LABOUR-CLAIMS-45": (date(2025, 11, 21), None),
+    "UPDATE-LABOUR-IR-70": (date(2025, 11, 21), None),
+    "UPDATE-LABOUR-IR-TRANSITION": (date(2025, 11, 21), None),
+    "UPDATE-LABOUR-COMMENCEMENT": (date(2025, 11, 21), None),
+    "UPDATE-LABOUR-IR-COMMENCEMENT": (date(2025, 11, 21), None),
+
 
     "UPDATE-RBI-2026": (
         date(2027, 1, 1),
@@ -612,72 +621,27 @@ def date_metadata(
 # =====================================================
 
 TEMPORAL_RULES = """
-
 MANDATORY SOURCE AND DATE CHECK:
+1. Distinguish today's date from the incident, claim-accrual or transaction date and the legal commencement date.
+2. If important facts or dates are missing, explain conditionally and ask for essential details.
+3. Do not apply future provisions to past events unless a sourced retrospective provision specifically applies.
+4. Review date and calendar status are reference metadata, not independent confirmation of current law.
+5. Reference summaries are paraphrases, not verbatim statutes; use them only within their scope.
+6. Cite only provided sources that support the specific claim. Do not invent sections, references,
+   case law, compensation, penalties, procedures, deadlines, page numbers or outcomes.
+7. A missing PDF page is null. Never claim live government verification when none occurred.
+8. Answer only the current question and selected language. For a genuine follow-up, resolve its topic
+   without replaying prior answers. Omit other legal topics entirely.
+9. Separate legal information from general practical suggestions and uncertainty.
+10. Do not delay urgent safety/reporting steps while awaiting legal clarification where appropriate.
+"""
 
-1. Separate the current question date,
-   offence date, transaction date, bank
-   notification date, reporting date and
-   legal commencement date.
-
-2. If important facts are missing, give
-   conditional explanations and ask for
-   essential details.
-
-3. Never apply future legal provisions
-   retrospectively.
-
-4. Use legal reference notes only within
-   their stated scope.
-
-5. A calendar comparison is not independent
-   verification that no later amendments exist.
-
-6. For banking fraud, prioritize immediate
-   bank reporting and national cybercrime
-   reporting when supported by the sources.
-
-7. Do not delay urgent reporting while
-   awaiting legal clarification.
-
-8. Do not treat fraudulent OTP disclosure
-   as an automatic refund entitlement
-   or automatic proof of customer negligence.
-
-9. Distinguish provisional bank credit
-   from final refund.
-
-10. Use the offence date to distinguish
-    IPC and BNS.
-
-11. Do not add forgery charges without
-    supporting facts.
-
-12. Do not claim SMS OTP is mandatory for
-    every digital payment.
-
-13. Cite only relevant sources that support
-    the specific legal claim.
-
-14. Reference summaries are paraphrases of
-    official legal sources, not verbatim
-    statutory extracts.
-
-15. Never invent legal sections, source
-    references, compensation, penalties,
-    procedures or deadlines.
-
-16. A missing PDF page is represented by null.
-    Never invent a page number.
-
-17. Never guarantee recovery or court outcomes.
-
-18. Never claim live government verification
-    when no live verification tool is available.
-
-19. Answer in the selected language.
-
-20. Answer only the current question without
-    repeating unrelated previous conversations.
-
+BANKING_RULES = """
+BANKING / FINANCIAL FRAUD QUESTIONS ONLY:
+- Prioritize prompt bank and national cybercrime reporting when supported by sources.
+- Distinguish transaction, notice, and report dates and provisional credit from final refund.
+- Fraudulent OTP disclosure alone neither guarantees a refund nor proves negligence.
+- Do not assert SMS OTP is mandatory for all digital payments.
+- Use the offence date to distinguish IPC and BNS and do not add forgery charges without supporting facts.
+- Never guarantee recovery; verify the type of instrument, customer notice, and applicable regime.
 """

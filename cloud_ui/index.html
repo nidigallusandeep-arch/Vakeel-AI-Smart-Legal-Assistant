@@ -62,8 +62,9 @@
       <div class="settings-grid">
         <label>Language<select id="language"><option>English</option><option>Telugu</option><option>Hindi</option><option>English + Telugu</option></select></label>
         <label>Response style<select id="style"><option>Simple explanation</option><option>Detailed explanation</option><option>Document explanation</option></select></label>
+        <label>AI response mode<select id="generation-mode"><option value="fast" selected>Fast · lower API usage</option><option value="advanced">Advanced · deeper query planning</option></select></label>
         <label>Retrieval engine<select id="mode"><option value="fast">Fast · BM25 keyword search</option><option value="hybrid">Hybrid · FAISS + BM25</option></select></label>
-        <label>Relevant passages<select id="top-k"><option>3</option><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
+        <label>Relevant passages<select id="top-k"><option selected>3</option><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
       </div>
       <fieldset class="voice-settings"><legend>Voice and audio quality</legend>
       <div class="settings-grid">

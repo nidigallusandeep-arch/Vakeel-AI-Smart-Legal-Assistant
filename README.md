@@ -1,6 +1,28 @@
 
 # Vakeel AI – Smart Legal Assistant Using RAG
 
+## Source-backed definitions release (latest)
+
+In Fast mode, Simple explanation, and Official references, eight common named-statute definitions are answered locally from validated opening-document records. These short source-backed explanations do not require Groq or automated model review, and remain available during provider quota limits. Detailed, personal, current-law, procedural and document questions still use the existing reviewed RAG workflow. See [SOURCE_ANSWER_UPDATE.md](SOURCE_ANSWER_UPDATE.md).
+
+## Jurisdiction-aware RAG release (previous release)
+
+Long rental-deposit questions now route to relevant national and state-specific evidence. Three added official-source summaries cover Telangana rent-control applicability, Indian contract obligations and conditional recovery, and Telangana legal-aid information. The original question—not a speculative AI rewrite—controls selection of Telangana/Andhra Pradesh references. If automated review fails, the interface can display labeled human-authored reference notes without exposing the rejected draft. See [JURISDICTION_UPDATE.md](JURISDICTION_UPDATE.md).
+
+## Answer-quality and reference fallback release (previous release)
+
+A failed or truncated automated review no longer hides all retrieved source material. The assistant distinguishes the reason, discards the unreviewed draft, and offers labeled reference excerpts for the selected knowledge base. Named statute definition searches prioritize actual opening text. Fast mode keeps the compact response budget and existing rate-limit protection. See [ANSWER_QUALITY_UPDATE.md](ANSWER_QUALITY_UPDATE.md).
+
+## API-optimized release (previous release)
+
+Fast is now the default AI response mode. It uses local query planning, a smaller evidence/completion budget and the same bounded answer review. Advanced retains hosted multilingual query rewriting and a larger evidence budget. See [API_OPTIMIZATION.md](API_OPTIMIZATION.md) for setup, rate-limit behavior, testing and Git migration. The live deployment has not been updated by this bundle.
+
+## Advanced all-topic RAG update (previous release)
+
+This complete source bundle includes multi-query planning, multilingual query rewriting, numbered statute passage matching, and a bounded LangGraph review for every question. The interface shows progress while the draft is generated and reviewed, then displays the approved answer. This intentionally replaces unreviewed token-by-token display.
+
+See [ADVANCED_RAG_UPDATE.md](ADVANCED_RAG_UPDATE.md) for setup, Git migration, test results and limitations. The live link below is the existing deployment; this new code is not automatically deployed.
+
 ## Live Demo
 
 [Launch Vakeel AI](https://vakeel-ai-smart-legal-assistant-d8wkxaqzgzsronkawzvlru.streamlit.app/)
@@ -33,7 +55,7 @@ Vakeel AI aims to address these challenges by providing an accessible and user-f
 ### Intelligent Legal Chatbot
 
 - Natural language question answering.
-- Real-time streaming AI responses.
+- Source-backed basic definitions and live generation/review progress for all generated answers.
 - Context-aware legal explanations.
 - General knowledge support.
 - Follow-up question handling.
@@ -41,7 +63,9 @@ Vakeel AI aims to address these challenges by providing an accessible and user-f
 ### Advanced RAG System
 
 - Legal document retrieval.
-- BM25 keyword search.
+- Multilingual query planning and multi-query BM25 retrieval.
+- Named statute section/article heading prioritization.
+- Bounded LangGraph validation and one revision attempt.
 - Optional FAISS semantic search.
 - Multilingual Hugging Face embeddings.
 - Context-aware response generation.
@@ -64,7 +88,7 @@ Vakeel AI aims to address these challenges by providing an accessible and user-f
 - Multiple PDF uploads.
 - Document question answering.
 - Legal terminology explanation.
-- Document summarization.
+- Excerpt-based document overviews across uploaded PDFs (not exhaustive document review).
 - Simplified legal information.
 
 ### Modern User Interface
@@ -81,7 +105,7 @@ Vakeel AI aims to address these challenges by providing an accessible and user-f
 ## Legal Knowledge Base
 
 The project includes a structured legal dataset containing
-34 source documents and 4,239 extracted document pages.
+34 bundled source documents and 4,239 extracted document pages, plus 15 previously curated banking and labour reference records. These are snapshots, not live legal updates.
 
 | No. | Legal Category |
 |---|---|
@@ -132,13 +156,13 @@ User Question (Text / Voice)
      Vakeel AI Interface
             |
             v
-      Query Processing
+      Multilingual Query Planner
             |
             v
      Legal Knowledge Base
             |
             v
-     BM25 + Semantic Search
+     BM25 + Optional Semantic Search
             |
             v
    Relevant Legal Information
@@ -150,7 +174,10 @@ User Question (Text / Voice)
           Groq LLM
             |
             v
-    AI Response with Sources
+    LangGraph Source/Quality Review
+            |
+            v
+    Reviewed Response with Sources
             |
             v
       Text / Voice Output
@@ -199,7 +226,13 @@ Automatically Listen Again
 ```text
 Vakeel_AI/
 ├── app.py
+├── reference_fallback.py
+├── api_budget.py
+├── question_router.py
+├── answer_review.py
 ├── rag_core.py
+├── legal_updates.py
+├── labour_updates.py
 ├── workspace.py
 ├── speech_core.py
 ├── native_app.py
@@ -312,7 +345,7 @@ python -m streamlit run app.py
 
 ## Future Enhancements
 
-- LangGraph-based legal AI agents.
+- Independent legal expert review and maintained legal source updates.
 - Advanced legal document analysis.
 - OCR for scanned legal documents.
 - Legal source and amendment verification.
@@ -371,3 +404,12 @@ more accessible, interactive and understandable.
 
 If you find this project useful, consider giving the
 repository a star.
+
+
+## Legal accuracy upgrade
+
+See [LEGAL_ACCURACY_UPDATE.md](LEGAL_ACCURACY_UPDATE.md) for the historical targeted wage/termination RAG upgrade, installation, tests and limitations.
+
+## Validated RAG update
+
+See [VALIDATED_RAG_UPDATE.md](VALIDATED_RAG_UPDATE.md) for the earlier employment-law answer review (superseded by the all-topic review), installation, migration steps, test results and limitations.

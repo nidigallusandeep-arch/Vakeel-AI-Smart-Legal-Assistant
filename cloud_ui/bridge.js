@@ -77,7 +77,7 @@
    const mid=opened.body.id;
    const cid=path.split("/")[3];
    const mode=body?.mode||"fast";
-   let previous="",hasSources=false,cancelled=false;
+   let previous="",hasSources=false,cancelled=false,lastPhase="";
    const stream=new ReadableStream({
      async start(controller){
        const emit=(type,fields={})=>{
@@ -90,6 +90,9 @@
            const status=await request("/api/chats/"+cid+"/progress/"+mid);
            if(status.status!==200)throw Error(status.body?.detail||"Unable to retrieve generation progress.");
            const m=status.body;
+           if(m.status==="generating"&&m.phase&&m.phase!==lastPhase){
+             lastPhase=m.phase;emit("phase",{text:m.phase});
+           }
            if(m.sources?.length&&!hasSources){
              hasSources=true;
              let engine="Ready";

@@ -1,8 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const state={active:null,chats:[],messages:[],busy:false,remoteBusy:false,editing:false,key:"",serverKey:false,azureVoice:false,settings:{voice_engine:"device",voice_speed:.9,voice_gender:"female",device_voice:"",language:"English",style:"Simple explanation",mode:"fast",top_k:6,allow_general:true,private_consent:false,source_mode:"official",model:"openai/gpt-oss-120b"},phase:"Retrieving relevant knowledge…",frame:0};
+const state={active:null,chats:[],messages:[],busy:false,remoteBusy:false,editing:false,key:"",serverKey:false,azureVoice:false,settings:{voice_engine:"device",voice_speed:.9,voice_gender:"female",device_voice:"",language:"English",style:"Simple explanation",mode:"fast",generation_mode:"fast",top_k:3,allow_general:true,private_consent:false,source_mode:"official",model:"openai/gpt-oss-120b"},phase:"Retrieving relevant knowledge…",frame:0};
 try{Object.assign(state.settings,JSON.parse(window.DSGPTStorage.getItem("vakeel-settings")||"{}"));}catch{}
 state.settings.private_consent=false;state.settings.source_mode="official";
+if(state.settings.generation_mode!=="advanced")state.settings.generation_mode="fast";
 const topics=[
  ["CO","Indian Constitution","Articles, rights and duties","Explain the Indian Constitution and its purpose."],
  ["FR","Fundamental Rights","Rights, freedoms and protections","What are fundamental rights in India?"],
@@ -38,7 +39,7 @@ function activeBusy(){return state.busy||state.remoteBusy;}
 function renderComposer(){
   const busy=activeBusy(),blocked=busy||state.voiceMode||state.voiceRecording||state.voiceWorking||state.readingAloud;$("send").hidden=busy;$("stop").hidden=!busy;$("question").disabled=blocked;
   $("send").disabled=blocked||!$("question").value.trim();$("new").disabled=blocked;
-  $("composer-context").textContent=state.settings.language+" · "+state.settings.style;
+  $("composer-context").textContent=state.settings.language+" · "+state.settings.style+" · "+(state.settings.generation_mode==="advanced"?"Advanced":"Fast");
   $("sidebar-language").value=state.settings.language;
   if(!busy){$("stop").disabled=false;$("stop").replaceChildren(el("span","stop-square"),document.createTextNode(" Stop"));}
   document.querySelectorAll(".topic").forEach(b=>b.disabled=blocked);
@@ -89,7 +90,7 @@ $("close-rename").onclick=$("cancel-rename").onclick=()=>$("rename-dialog").clos
 $("rename-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/chats/"+renameId,{method:"PATCH",body:JSON.stringify({title:$("rename-title").value})});$("rename-dialog").close();await refreshState();toast("Conversation renamed");}catch(e){toast(e.message);}};
 async function deleteChat(chat){if(!confirm('Delete "'+chat.title+'"? This cannot be undone.'))return;try{await api("/api/chats/"+chat.id,{method:"DELETE"});if(state.active===chat.id)await openChat(null);await refreshState();toast("Conversation deleted");}catch(e){showError(e.message);}}
 function openSettings(){
- $("language").value=state.settings.language;$("style").value=state.settings.style;$("mode").value=state.settings.mode;$("top-k").value=String(state.settings.top_k);$("model").value=state.settings.model;$("api-key").value=state.key;$("source-mode").value=state.settings.source_mode||"official";$("allow-general").checked=state.settings.allow_general!==false;$("private-consent").checked=state.settings.private_consent===true;
+ $("language").value=state.settings.language;$("style").value=state.settings.style;$("mode").value=state.settings.mode;$("generation-mode").value=state.settings.generation_mode;$("top-k").value=String(state.settings.top_k);$("model").value=state.settings.model;$("api-key").value=state.key;$("source-mode").value=state.settings.source_mode||"official";$("allow-general").checked=state.settings.allow_general!==false;$("private-consent").checked=state.settings.private_consent===true;
  $("key-note").textContent=state.serverKey?"A server-side Groq key is configured. Leave this blank to use it.":"Enter your key here or configure GROQ_API_KEY in .env. The key stays in memory.";
  if(typeof loadVoiceSettings==="function")loadVoiceSettings();
  $("settings-dialog").showModal();
@@ -97,7 +98,8 @@ function openSettings(){
 $("settings").onclick=$("engine-chip").onclick=openSettings;
 $("sidebar-language").onchange=()=>{state.settings.language=$("sidebar-language").value;window.DSGPTStorage.setItem("vakeel-settings",JSON.stringify(state.settings));renderComposer();};
 $("close-settings").onclick=$("cancel-settings").onclick=()=>$("settings-dialog").close();
-$("settings-form").onsubmit=async e=>{e.preventDefault();state.settings={...readVoiceSettings(),language:$("language").value,style:$("style").value,mode:$("mode").value,top_k:Number($("top-k").value),model:$("model").value.trim(),source_mode:$("source-mode").value,allow_general:$("allow-general").checked,private_consent:$("private-consent").checked};state.key=$("api-key").value.trim();window.DSGPTStorage.setItem("vakeel-settings",JSON.stringify(state.settings));$("settings-dialog").close();renderComposer();refreshState().catch(()=>{});toast("Settings saved");};
+$("generation-mode").onchange=()=>{$("top-k").value=$("generation-mode").value==="advanced"?"6":"3";};
+$("settings-form").onsubmit=async e=>{e.preventDefault();state.settings={...readVoiceSettings(),language:$("language").value,style:$("style").value,mode:$("mode").value,generation_mode:$("generation-mode").value,top_k:Number($("top-k").value),model:$("model").value.trim(),source_mode:$("source-mode").value,allow_general:$("allow-general").checked,private_consent:$("private-consent").checked};state.key=$("api-key").value.trim();window.DSGPTStorage.setItem("vakeel-settings",JSON.stringify(state.settings));$("settings-dialog").close();renderComposer();refreshState().catch(()=>{});toast("Settings saved");};
 $("upload-trigger").onclick=()=>$("upload").click();
 $("upload").onchange=async e=>{
  const files=[...e.target.files];if(!files.length)return;
@@ -185,9 +187,9 @@ function markdown(text){
  catch{const p=el("p","",String(text??"").replace(/<\/?[a-zA-Z][^>]*>/g,""));fragment.append(p);}
  return fragment;
 }
-function sourcePanel(sources){
+function sourcePanel(sources,referenceOnly=false){
  if(!sources?.length)return null;
- const details=el("details","source-details"),title=el("summary","","Sources · "+sources.length+" retrieved passages");details.append(title);
+ const details=el("details","source-details"),title=el("summary","",(referenceOnly?"Retrieved references (not verified claims) · ":"Sources · ")+sources.length+" retrieved passages");details.append(title);
  for(const s of sources){const item=el("div","source-item");item.append(el("strong","",s.id+" · "+s.name+(s.page?" · Page "+s.page:"")),el("small","",s.heading+" · "+s.source));const snippet=el("div","source-excerpt");snippet.append(markdown(s.text));item.append(snippet);if(typeof s.url==="string"&&s.url.startsWith("https://")){const link=el("a","","Open original source ↗");link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";item.append(link);}details.append(item);}
  return details;
 }
@@ -200,11 +202,15 @@ function renderMessage(m){
  else if(m.status==="generating"&&!m.content){content.append(typing());}
  else{content.append(markdown(m.content||""));if(m.status==="generating")content.append(el("span","cursor"));}
  main.append(content);
- if(m.role==="assistant"){const panel=sourcePanel(m.sources);if(panel)main.append(panel);if(m.answer_mode==="general"&&m.status!=="generating")main.append(el("div","notice","General information · No supporting knowledge-base citation. Verify important details."));if(m.notice)main.append(el("div","notice",m.notice));}
+ if(m.role==="assistant"){const panel=sourcePanel(m.sources,m.answer_mode==="reference_only");if(panel)main.append(panel);if(m.answer_mode==="general"&&m.status!=="generating")main.append(el("div","notice","General information · No supporting knowledge-base citation. Verify important details."));if(m.answer_mode==="limited"&&m.status!=="generating")main.append(el("div","notice","Limited information · No supporting citation for a legal conclusion."));if(m.notice)main.append(el("div","notice",m.notice));}
  if(m.status==="stopped")main.append(el("div","notice","Generation stopped. You can regenerate this response."));
  if(m.status!=="generating"){
   const actions=el("div","message-actions");
-  if(m.role==="assistant"){actions.append(button("⧉ Copy","",()=>copyText(m.content),"Copy response"),button("↻ Regenerate","",()=>regenerate(m),"Regenerate response"),button("▶ Listen","",()=>readAloud(m.content),"Read aloud"));}
+  if(m.role==="assistant"){
+    if(m.content&&!m.error)actions.append(button("⧉ Copy","",()=>copyText(m.content),"Copy response"));
+    if(m.error_code!=="error_echo")actions.append(button(m.status==="error"?"↻ Retry":"↻ Regenerate","",()=>regenerate(m),m.status==="error"?"Retry response":"Regenerate response"));
+    if(m.content&&!m.error)actions.append(button("▶ Listen","",()=>readAloud(m.content),"Read aloud"));
+  }
   else actions.append(button("✎ Edit","",()=>editMessage(m,node),"Edit message"));
   for(const b of actions.querySelectorAll("button"))b.disabled=activeBusy();
   main.append(actions);

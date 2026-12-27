@@ -1,5 +1,6 @@
 """Smoke tests. Uses a test-only Groq substitute; no network or real credentials."""
 import os
+import json
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
@@ -10,6 +11,10 @@ class FakeGroq:
     def __init__(self,**kwargs):
         self.chat=NS(completions=NS(create=self.create))
     def create(self,**kwargs):
+        if "search query planner" in kwargs["messages"][0]["content"]:
+            return NS(choices=[NS(message=NS(content=json.dumps({"intent":"legal","queries":["consumer protection"]})))])
+        if not kwargs["stream"]:
+            return NS(choices=[NS(message=NS(content=json.dumps({"status":"pass","issues":[],"claims":[{"claim":"Test-only claim","sources":["S1"],"verdict":"supported"}]})))])
         assert kwargs["stream"] is True
         assert "consumer" in kwargs["messages"][-1]["content"].lower()
         return iter([NS(choices=[NS(delta=NS(content="Test-only response "))]),NS(choices=[NS(delta=NS(content="[S1]"))])])

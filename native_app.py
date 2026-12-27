@@ -10,8 +10,13 @@ import re
 import streamlit as st
 import streamlit.components.v1 as components
 from groq import Groq
+from answer_review import review_answer, review_notice
+from question_router import plan_question, local_plan, retrieve_planned
+from reference_fallback import fallback_answer
+from source_definitions import eligible, definition_answer
+from api_budget import budget_for, cap_passages, BudgetClient, SessionGate, SessionCache, key_fingerprint, cache_key, is_rate_limit, rate_message, retry_after, RateLimited, is_error_echo, ERROR_ECHO_MESSAGE
 from rag_core import (BM25Index, SemanticIndex, load_public, parse_pdf,
-                      retrieve, merge_results, make_messages, citations, topic_context)
+                      retrieve, merge_results, make_messages, citations, topic_context, normalize_citations, final_answer_guard)
 
 try:
     from dotenv import load_dotenv
@@ -70,6 +75,8 @@ def new_chat():
 def init():
     for k,v in {"chats":{},"active":None,"upload_cache":{},"seen_audio":set(),"pending":None,"voice_notice":None,"upload_generation":{}}.items():
         if k not in st.session_state:st.session_state[k]=v
+    if "rate_gate" not in st.session_state:st.session_state.rate_gate=SessionGate()
+    if "answer_cache" not in st.session_state:st.session_state.answer_cache=SessionCache()
     if not st.session_state.active or st.session_state.active not in st.session_state.chats:new_chat()
 init()
 
@@ -85,7 +92,7 @@ def safe_err(e):
     # Avoid showing keys, URLs with credentials or raw provider payloads.
     status=getattr(e,"status_code",None)
     if status==401:return "Groq rejected the API key. Check Settings."
-    if status==429:return "Groq rate limit reached. Wait briefly and retry."
+    if status==429:return rate_message(e)
     if status==404:return "The model or endpoint was not found. Choose an available chat model."
     if status in (400,422):return "Groq rejected the request. Check the selected model and input."
     return f"Request failed ({type(e).__name__}). Check connection and settings, then retry."
@@ -119,7 +126,7 @@ with st.sidebar:
         key_input=st.text_input("Groq API key",type="password",help="Optional if configured in Streamlit secrets or .env.")
         api_key=key_input.strip() or str(setting("GROQ_API_KEY","")).strip()
         if api_key:st.success("API key configured")
-        else:st.warning("Add your Groq API key to generate answers.")
+        else:st.warning("Add a Groq API key for generated answers; supported basic definitions work locally.")
         model=st.text_input("Groq chat model",value=str(setting("GROQ_MODEL","openai/gpt-oss-120b")))
         if st.button("Check API and models",use_container_width=True,disabled=not api_key):
             try:
@@ -127,6 +134,7 @@ with st.sidebar:
                 st.success("Connection successful")
                 st.write(available)
             except Exception as e:st.error(safe_err(e))
+        generation_mode=st.selectbox("AI response mode",["Fast","Advanced"],help="Fast includes source-backed basic definitions and smaller AI contexts. All generated legal answers are reviewed.")
         allow_general=st.checkbox("Answer beyond the knowledge base",value=True,help="General explanations are labeled separately. Unsupported legal specifics are not provided.")
         semantic_on=st.checkbox("Multilingual semantic + BM25",value=False,help="Requires optional requirements-semantic.txt; initial indexing may take time and RAM.")
         st.caption("Default: fast BM25 with statute-name and abbreviation expansion. Telugu cross-language retrieval improves with multilingual embeddings.")
@@ -203,9 +211,13 @@ def speak_widget(text, lang, autoplay=False):
     </script>""",height=46)
 
 def display_assistant(m,fresh=False):
-    st.markdown(m["content"])
+    if m.get("error_message"):st.error(m["error_message"])
+    elif m["content"]:st.markdown(m["content"])
+    if m.get("notice"):st.caption(m["notice"])
+    if m.get("review_status"):st.caption(review_notice(m["review_status"]))
+    if m.get("answer_mode")=="limited":st.caption("Limited information · No supporting citation for a legal conclusion.")
     if m.get("sources"):
-        with st.expander(f"Source citations · {len(m['sources'])}"):
+        with st.expander(("Retrieved references, not verified claims" if m.get("answer_mode")=="reference_only" else "Source citations")+f" · {len(m['sources'])}"):
             for s in m["sources"]:
                 st.write(f"{s['id']} · {s['title']} — PDF page {s['page']}")
                 if s.get("url","").startswith("https://"):st.markdown("[Open reference PDF](<"+s["url"]+">)")
@@ -265,63 +277,106 @@ if recording is not None and voice_on and voice_consent and api_key:
         except Exception as e:st.error(safe_err(e))
 if question:
     question=question.strip()
-    if not api_key:
+    prior=topic_context(messages,question)
+    local_settings={"source_mode":{"Official references":"official","My uploaded PDFs":"private","Both":"both"}[mode],
+                    "generation_mode":budget_for(generation_mode.lower()).mode,"style":style,"language":language}
+    direct=definition_answer(public_index().passages,question,prior,local_settings) if eligible(question,prior,local_settings) else None
+    if not api_key and not direct:
         st.warning("Add a Groq API key in AI settings, then send your question again.")
     elif question:
-        prior=topic_context(messages,question)
         messages.append({"role":"user","content":question})
         if chat["title"]=="New conversation":chat["title"]=question[:65]
         with st.chat_message("user"):st.markdown(question)
         with st.chat_message("assistant",avatar="⚖️"):
-            response_text="";source_rows=[];error=False;answer_mode="strict"
+            response_text="";source_rows=[];error=False;answer_mode="strict";review_status="";error_message="";notice=""
             placeholder=st.empty()
+            budget=budget_for(generation_mode.lower())
+            slot=key_fingerprint(api_key,model.strip())
+            source_mode={"Official references":"official","My uploaded PDFs":"private","Both":"both"}[mode]
+            memo=cache_key(question,prior,source_mode,{"language":language,"style":style,
+                "generation_mode":budget.mode,"top_k":3 if budget.mode=="fast" else 6,
+                "mode":"hybrid" if semantic_on else "fast","allow_general":allow_general,"voice_mode":from_voice},slot)
             try:
-                with st.spinner("Retrieving relevant legal excerpts…"):
-                    public=[];private=[]
-                    if mode!="My uploaded PDFs":
-                        ix=public_index()
-                        sem=None
-                        if semantic_on:
-                            try:sem=semantic_public()
-                            except ImportError:st.warning("Semantic dependencies not installed; using fast BM25 for this question.")
-                        public=retrieve(ix,question,prior,sem)
-                    if mode!="Official references":
-                        pix=get_private()
-                        if pix:
-                            # Private semantic index is constructed locally, never shared across sessions.
-                            sem=None
-                            if semantic_on:
-                                try:sem=SemanticIndex(pix.passages,semantic_public().model)
-                                except ImportError:st.warning("Semantic dependencies not installed; using BM25 for uploaded PDFs.")
-                            private=retrieve(pix,question,prior,sem)
-                    passages=merge_results(public,private)
-                if not passages and not allow_general:
-                    response_text={"English":"I could not find supporting material in the selected knowledge base. Try a more specific question or upload a relevant PDF.","Telugu":"ఎంచుకున్న జ్ఞాన ఆధారంలో సంబంధిత సమాచారం దొరకలేదు. మరింత నిర్దిష్టమైన ప్రశ్న అడగండి లేదా సంబంధిత PDFని అప్‌లోడ్ చేయండి.","Hindi":"चुने गए ज्ञान-आधार में संबंधित जानकारी नहीं मिली। अधिक विशिष्ट प्रश्न पूछें या संबंधित PDF अपलोड करें।"}[language]
-                    placeholder.markdown(response_text)
+                if is_error_echo(question):raise ValueError(ERROR_ECHO_MESSAGE)
+                cached=st.session_state.answer_cache.get(memo)
+                if direct:
+                    response_text,source_rows=direct
+                    answer_mode="source_linked";review_status="source_definition"
+                    notice="Source-backed definition · No Groq request used."
+                elif cached:
+                    response_text=cached["content"];source_rows=cached["sources"]
+                    answer_mode=cached["answer_mode"];review_status=cached["review_status"]
+                    notice="Reused a recently reviewed public answer in this session."
                 else:
-                    stream=Groq(api_key=api_key,timeout=90,max_retries=1).chat.completions.create(
-                        model=model.strip(),messages=make_messages(question,passages,language,style,prior,allow_general),
-                        temperature=.2,stream=True)
-                    last=0.0
-                    for event in stream:
-                        if event.choices:
-                            token=event.choices[0].delta.content
-                            if token:
-                                response_text+=token
-                                if time.monotonic()-last>.09:placeholder.markdown(response_text+" ▌");last=time.monotonic()
-                    if not response_text.strip():raise RuntimeError("Empty model response")
-                    # Drop citation IDs outside the actual retrieved set, then classify answer provenance.
-                    response_text=re.sub(r"\[S(\d+)\]",lambda m: m.group(0) if 1<=int(m.group(1))<=len(passages) else "",response_text)
-                    placeholder.markdown(response_text)
-                    source_rows=citations(response_text,passages)
-                    answer_mode="source_linked" if source_rows else ("general" if allow_general else "strict")
+                    st.session_state.rate_gate.check(slot)
+                    client=BudgetClient(Groq(api_key=api_key,timeout=90,max_retries=0),st.session_state.rate_gate,slot,budget,
+                                        phase=lambda text:placeholder.info(text))
+                    placeholder.info("Understanding your question…")
+                    plan=plan_question(client,model.strip(),question,prior,max_tokens=budget.planner_tokens) if budget.mode=="advanced" else local_plan(question,prior)
+                    k=3 if budget.mode=="fast" else 6
+                    with st.spinner("Retrieving relevant legal excerpts…"):
+                        public=[];private=[]
+                        if mode!="My uploaded PDFs" and plan.intent!="general":
+                            ix=public_index();sem=None
+                            if semantic_on:
+                                try:sem=semantic_public()
+                                except Exception:st.warning("Semantic dependencies unavailable; using BM25.")
+                            public=retrieve_planned(ix,question,prior,plan,sem,k=k)
+                        if mode!="Official references" and plan.intent!="general":
+                            pix=get_private()
+                            if pix:
+                                sem=None
+                                if semantic_on:
+                                    try:sem=SemanticIndex(pix.passages,semantic_public().model)
+                                    except Exception:st.warning("Semantic dependencies unavailable; using BM25.")
+                                private=retrieve_planned(pix,question,prior,plan,sem,k=k)
+                        selected=merge_results(public,private,k=k)
+                        passages=cap_passages(selected,budget)
+                        if len(passages)<len(selected):notice="Evidence limited by context budget. Use Advanced mode for more excerpts."
+                    if not passages and not allow_general:
+                        response_text={"English":"I could not find supporting material in the selected knowledge base. Try a more specific question or upload a relevant PDF.","Telugu":"ఎంచుకున్న జ్ఞాన ఆధారంలో సంబంధిత సమాచారం దొరకలేదు. మరింత నిర్దిష్టమైన ప్రశ్న అడగండి లేదా సంబంధిత PDF అప్లోడ్ చేయండి.","Hindi":"चुने गए ज्ञान-आधार में संबंधित जानकारी नहीं मिली। अधिक विशिष्ट प्रश्न पूछें।"}[language]
+                    else:
+                        placeholder.info("Drafting your answer…")
+                        stream=client.chat.completions.create(
+                            model=model.strip(),messages=make_messages(question,passages,language,style,prior,allow_general,voice_mode=from_voice,plan_intent=plan.intent,compact=budget.mode=="fast"),
+                            temperature=.2,stream=True,max_completion_tokens=budget.draft_tokens)
+                        candidate=""
+                        try:
+                            for event in stream:
+                                if event.choices:
+                                    if getattr(event.choices[0],"finish_reason",None)=="length":raise ValueError("Response budget exceeded; use Advanced mode or a shorter question.")
+                                    token=event.choices[0].delta.content
+                                    if token:
+                                        candidate+=token
+                                        if len(candidate)>20000:break
+                        finally:
+                            close=getattr(stream,"close",None)
+                            if close:close()
+                        reviewed=review_answer(client,model.strip(),question,passages,language,style,prior,candidate,
+                                               allow_general=allow_general,voice_mode=from_voice,phase=lambda text:placeholder.info(text),
+                                               plan_intent=plan.intent,review_tokens=budget.review_tokens,draft_tokens=budget.draft_tokens,compact=budget.mode=="fast")
+                        response_text=reviewed.text;review_status=reviewed.status
+                        if not response_text.strip():raise RuntimeError("Empty model response")
+                        if review_status=="withheld":
+                            response_text,source_rows=fallback_answer(question,passages if plan.intent!="general" else [],language,reviewed.reason)
+                            answer_mode="reference_only" if source_rows else "withheld"
+                        else:
+                            response_text=normalize_citations(response_text,passages)
+                            response_text,rejected=final_answer_guard(response_text,question,prior,language)
+                            if rejected:
+                                response_text,source_rows=fallback_answer(question,passages,language,"unsupported_claims")
+                                review_status="withheld";answer_mode="reference_only" if source_rows else "withheld"
+                            else:
+                                source_rows=citations(response_text,passages)
+                                answer_mode="source_linked" if source_rows else (("general" if plan.intent=="general" else "limited") if allow_general else "strict")
+                                st.session_state.answer_cache.put(memo,{"status":"done","review_status":review_status,"answer_mode":answer_mode,"sources":source_rows,"content":response_text})
             except (ValueError,FileNotFoundError,ImportError) as e:
-                error=True
-                response_text=(response_text+"\n\n" if response_text else "")+("Optional semantic dependencies are missing. Install requirements-semantic.txt or disable semantic search." if isinstance(e,ImportError) else str(e))
-                placeholder.markdown(response_text)
+                error=True;response_text="";source_rows=[];error_message="Optional semantic dependencies unavailable." if isinstance(e,ImportError) else str(e)
             except Exception as e:
-                error=True;response_text=(response_text+"\n\n" if response_text else "")+safe_err(e);placeholder.markdown(response_text)
-            record={"role":"assistant","content":response_text,"sources":source_rows,"error":error,"language":language,"voice":from_voice,"answer_mode":answer_mode}
+                if is_rate_limit(e) and not isinstance(e,RateLimited):
+                    delay=retry_after(e);st.session_state.rate_gate.block(slot,delay if delay is not None else 15,delay is not None)
+                error=True;response_text="";source_rows=[];error_message=safe_err(e)
+            record={"role":"assistant","content":response_text,"sources":source_rows,"error":error,"error_message":error_message,"notice":notice,"language":language,"voice":from_voice,"answer_mode":answer_mode,"review_status":review_status}
             messages.append(record)
             placeholder.empty()
             display_assistant(record,fresh=True)
