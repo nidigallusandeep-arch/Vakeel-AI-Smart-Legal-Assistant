@@ -1,245 +1,332 @@
+# ⚖️ Vakeel AI – Smart Legal Assistant Using RAG
 
-# Vakeel AI – Smart Legal Assistant Using RAG
+An AI-powered multilingual legal information assistant that makes Indian laws, legal rights, and legal documents easier to understand using Generative AI and Retrieval-Augmented Generation.
 
-## Source-backed definitions release (latest)
+## 🌐 Live Demo
 
-In Fast mode, Simple explanation, and Official references, eight common named-statute definitions are answered locally from validated opening-document records. These short source-backed explanations do not require Groq or automated model review, and remain available during provider quota limits. Detailed, personal, current-law, procedural and document questions still use the existing reviewed RAG workflow. See [SOURCE_ANSWER_UPDATE.md](SOURCE_ANSWER_UPDATE.md).
+🚀 [Access Vakeel AI](https://vakeel-ai-smart-legal-assistant-d8wkxaqzgzsronkawzvlru.streamlit.app/)
 
-## Jurisdiction-aware RAG release (previous release)
+## 📖 Table of Contents
 
-Long rental-deposit questions now route to relevant national and state-specific evidence. Three added official-source summaries cover Telangana rent-control applicability, Indian contract obligations and conditional recovery, and Telangana legal-aid information. The original question—not a speculative AI rewrite—controls selection of Telangana/Andhra Pradesh references. If automated review fails, the interface can display labeled human-authored reference notes without exposing the rejected draft. See [JURISDICTION_UPDATE.md](JURISDICTION_UPDATE.md).
+- Project Overview
+- Problem Statement
+- Project Objectives
+- Key Features
+- System Architecture
+- Project Workflow
+- Technologies Used
+- Knowledge Base
+- Project Structure
+- Installation and Setup
+- Streamlit Cloud Deployment
+- Example Questions
+- Testing and Validation
+- Challenges and Solutions
+- Applications
+- Learning Outcomes
+- Future Enhancements
+- Disclaimer
+- Author
 
-## Answer-quality and reference fallback release (previous release)
+---
 
-A failed or truncated automated review no longer hides all retrieved source material. The assistant distinguishes the reason, discards the unreviewed draft, and offers labeled reference excerpts for the selected knowledge base. Named statute definition searches prioritize actual opening text. Fast mode keeps the compact response budget and existing rate-limit protection. See [ANSWER_QUALITY_UPDATE.md](ANSWER_QUALITY_UPDATE.md).
+## 📌 Project Overview
 
-## API-optimized release (previous release)
+Vakeel AI is an intelligent legal information assistant developed using Retrieval-Augmented Generation (RAG), Large Language Models (LLMs), and Natural Language Processing (NLP).
 
-Fast is now the default AI response mode. It uses local query planning, a smaller evidence/completion budget and the same bounded answer review. Advanced retains hosted multilingual query rewriting and a larger evidence budget. See [API_OPTIMIZATION.md](API_OPTIMIZATION.md) for setup, rate-limit behavior, testing and Git migration. The live deployment has not been updated by this bundle.
+The application allows users to ask questions about Indian laws, understand complex legal concepts, analyze uploaded legal documents, and explore their legal rights through an interactive chatbot.
 
-## Advanced all-topic RAG update (previous release)
+Instead of relying entirely on an LLM's general knowledge, Vakeel AI retrieves relevant information from its legal knowledge base and uses it to generate context-aware responses with source references.
 
-This complete source bundle includes multi-query planning, multilingual query rewriting, numbered statute passage matching, and a bounded LangGraph review for every question. The interface shows progress while the draft is generated and reviewed, then displays the approved answer. This intentionally replaces unreviewed token-by-token display.
+The application also supports multilingual communication, voice-based interaction, and a modern chat interface.
 
-See [ADVANCED_RAG_UPDATE.md](ADVANCED_RAG_UPDATE.md) for setup, Git migration, test results and limitations. The live link below is the existing deployment; this new code is not automatically deployed.
+---
 
-## Live Demo
+## ❓ Problem Statement
 
-[Launch Vakeel AI](https://vakeel-ai-smart-legal-assistant-d8wkxaqzgzsronkawzvlru.streamlit.app/)
+Many people in India face difficulties in understanding laws and legal procedures due to:
 
-## Project Overview
+- Complex legal terminology.
+- Limited awareness of legal rights.
+- Difficulty finding relevant legal information.
+- Expensive professional legal consultations.
+- Time-consuming legal research.
+- Language barriers.
+- Difficulty understanding legal documents.
 
-Vakeel AI is an AI-powered legal information assistant developed using Retrieval-Augmented Generation (RAG), Large Language Models (LLMs), and Natural Language Processing (NLP).
+Vakeel AI addresses these challenges by providing a centralized legal information platform that delivers simple, accessible, and source-based explanations.
 
-The application helps users understand Indian laws, legal rights, legal terminology, and legal documents through simple and interactive conversations.
+---
 
-It supports multilingual communication, document analysis, real-time AI responses, and hands-free voice conversations.
+## 🎯 Project Objectives
 
-## Problem Statement
+- Develop an intelligent AI-powered legal information assistant.
+- Simplify complex Indian legal concepts.
+- Improve awareness of legal rights and responsibilities.
+- Retrieve relevant information from official legal documents.
+- Generate context-aware responses using RAG.
+- Support English, Telugu, and Hindi communication.
+- Enable voice-based conversations.
+- Help users understand uploaded legal documents.
+- Reduce unsupported AI-generated legal claims.
+- Minimize unnecessary API usage.
+- Deploy the application through a cloud platform.
 
-Many people in India face difficulties in understanding laws and legal documents because of complex legal language, limited awareness of legal rights, and difficulty accessing affordable legal guidance.
+---
 
-Vakeel AI aims to address these challenges by providing an accessible and user-friendly legal information platform.
+## ✨ Key Features
 
-## Project Objectives
+### 1. Intelligent Legal Chatbot
 
-- Simplify complex legal concepts.
-- Improve awareness of Indian laws and legal rights.
-- Provide context-aware legal information using RAG.
-- Help users understand legal documents.
-- Support multilingual text and voice conversations.
-- Provide relevant legal source references.
+Users can ask questions related to Indian laws, legal rights, legal terminology, and general legal procedures.
 
-## Key Features
+### 2. Retrieval-Augmented Generation
 
-### Intelligent Legal Chatbot
+The system retrieves relevant legal passages before generating an answer, improving the grounding and relevance of responses.
 
-- Natural language question answering.
-- Source-backed basic definitions and live generation/review progress for all generated answers.
-- Context-aware legal explanations.
-- General knowledge support.
-- Follow-up question handling.
+### 3. Multilingual Support
 
-### Advanced RAG System
+The application supports:
 
-- Legal document retrieval.
-- Multilingual query planning and multi-query BM25 retrieval.
-- Named statute section/article heading prioritization.
-- Bounded LangGraph validation and one revision attempt.
-- Optional FAISS semantic search.
-- Multilingual Hugging Face embeddings.
-- Context-aware response generation.
-- Source references and PDF page numbers.
+- English
+- Telugu
+- Hindi
+- English and Telugu combined
 
-### Real-Time Voice Assistant
+### 4. Voice Conversation
 
-- Voice greeting.
-- Automatic speech recognition.
+- Speech-to-text conversion.
 - Automatic question submission.
-- AI-generated voice responses.
-- Continuous hands-free conversation.
-- Read aloud functionality.
+- Text-to-speech responses.
+- Continuous voice conversation.
+- Read-aloud functionality.
 - Adjustable speaking speed.
-- Audio playback and speaker testing.
-- Stop voice controls.
 
-### Legal Document Analysis
+Voice availability and quality depend on the browser,
+device, and configured speech provider.
 
-- Multiple PDF uploads.
-- Document question answering.
-- Legal terminology explanation.
-- Excerpt-based document overviews across uploaded PDFs (not exhaustive document review).
-- Simplified legal information.
+### 5. Legal Document Analysis
 
-### Modern User Interface
+Users can upload readable PDF documents and ask questions about their contents.
 
-- Premium responsive chatbot interface.
+Examples include:
+
+- Rental agreements.
+- Employment contracts.
+- Legal notices.
+- Business agreements.
+- Consumer-related documents.
+
+### 6. Legal Answer Validation
+
+A LangGraph-based review workflow checks generated responses against retrieved references.
+
+If a draft cannot be adequately supported, the system
+withholds the draft and provides available reference
+information instead.
+
+### 7. Jurisdiction-Aware Retrieval
+
+The system considers relevant state information when selecting supported Telangana and Andhra Pradesh tenancy references.
+
+### 8. API Optimization
+
+- Fast and Advanced response modes.
+- Context size management.
+- Session-based response caching.
+- Bounded retry handling.
+- API rate-limit protection.
+- Local source-backed definitions.
+
+Supported basic statute definitions can be answered
+without consuming Groq API quota.
+
+### 9. Premium User Interface
+
+- Responsive chat interface.
 - Dark and light themes.
 - Conversation history.
 - Search conversations.
 - Rename and delete conversations.
-- Edit and regenerate messages.
 - Copy responses.
-- English, Telugu and Hindi support.
+- Regenerate answers.
+- Interactive legal topic cards.
 
-## Legal Knowledge Base
+---
 
-The project includes a structured legal dataset containing
-34 bundled source documents and 4,239 extracted document pages, plus 15 previously curated banking and labour reference records. These are snapshots, not live legal updates.
+## 🏗️ System Architecture
 
-| No. | Legal Category |
-|---|---|
-| 1 | Indian Constitution |
-| 2 | Fundamental Rights and Duties |
-| 3 | Bharatiya Nyaya Sanhita (BNS) |
-| 4 | Bharatiya Nagarik Suraksha Sanhita (BNSS) |
-| 5 | Bharatiya Sakshya Adhiniyam (BSA) |
-| 6 | Consumer Protection Laws |
-| 7 | Cyber Laws and Data Protection |
-| 8 | Family and Marriage Laws |
-| 9 | Women and Children Protection |
-| 10 | Property and Rental Laws |
-| 11 | Employment and Labour Laws |
-| 12 | Contract and Commercial Laws |
-| 13 | Right to Information |
-| 14 | Legal Aid and Legal Procedures |
-| 15 | Legal Terminology and Document Guides |
-
-## Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Python | Core application development |
-| Streamlit | Web application and deployment |
-| RAG | Knowledge-based answer generation |
-| Groq API | LLM inference |
-| Hugging Face | Multilingual embedding models |
-| FAISS | Vector similarity search |
-| BM25 | Keyword-based retrieval |
-| Whisper | Speech-to-text conversion |
-| Groq TTS | Optional natural English speech |
-| Azure Speech | Optional multilingual neural voices |
-| Web Speech API | Device-based text-to-speech |
-| PyPDF | PDF document processing |
-| HTML | Frontend structure |
-| CSS | Responsive UI design |
-| JavaScript | Interactive chat and voice features |
-| GitHub | Version control |
-| Streamlit Cloud | Cloud deployment |
-
-## System Architecture
-
-```text
-User Question (Text / Voice)
-            |
-            v
-     Vakeel AI Interface
-            |
-            v
-      Multilingual Query Planner
-            |
-            v
-     Legal Knowledge Base
-            |
-            v
-     BM25 + Optional Semantic Search
-            |
-            v
-   Relevant Legal Information
-            |
-            v
-       Context Generation
-            |
-            v
-          Groq LLM
-            |
-            v
-    LangGraph Source/Quality Review
-            |
-            v
-    Reviewed Response with Sources
-            |
-            v
-      Text / Voice Output
+```mermaid
+flowchart TD
+    A[User: Text or Voice Question] --> B[Streamlit Chat Interface]
+    B --> C[Question Understanding]
+    C --> D{Supported Basic Definition?}
+    D -->|Yes| E[Local Source-Backed Definition]
+    D -->|No| F[Query Planning]
+    F --> G[Legal Knowledge Base]
+    G --> H[BM25 or Hybrid Retrieval]
+    H --> I[Relevant Legal Passages]
+    I --> J[Groq LLM Generation]
+    J --> K[LangGraph Answer Review]
+    K --> L{Adequately Supported?}
+    L -->|Yes| M[Source-Linked Response]
+    L -->|No| N[Bounded Revision or Reference Fallback]
+    E --> O[Final Chat Response]
+    M --> O
+    N --> O
+    O --> P[Text or Voice Output]
 ```
 
-## Voice Conversation Workflow
+---
+
+## 🔄 End-to-End Project Workflow
+
+### Phase 1: Data Collection
+
+Legal reference documents are collected from official Indian government publications and legal information sources.
+
+### Phase 2: Document Processing
+
+Legal documents are converted into searchable text while retaining metadata such as:
+
+- Document title.
+- Source URL.
+- Page number.
+- Legal category.
+- Jurisdiction.
+
+### Phase 3: Text Chunking
+
+Large documents are divided into smaller passages for efficient retrieval.
+
+### Phase 4: Indexing
+
+The processed passages are indexed using BM25 keyword search.
+
+Optional semantic retrieval uses Hugging Face embeddings
+and FAISS vector search.
+
+### Phase 5: Query Processing
+
+The system analyzes the user's question, identifies relevant legal topics, and prepares focused retrieval queries.
+
+### Phase 6: Context Retrieval
+
+Relevant legal passages are retrieved based on the question and available jurisdiction information.
+
+### Phase 7: Answer Generation
+
+The retrieved context is passed to a Groq-hosted LLM to generate a context-aware answer.
+
+### Phase 8: Answer Verification
+
+The LangGraph workflow reviews the generated legal claims against the retrieved references.
+
+Unsupported drafts are withheld instead of being
+published as reliable legal conclusions.
+
+### Phase 9: Response Presentation
+
+The final response is presented through the chat interface with:
+
+- Simple explanations.
+- Source references.
+- Supporting excerpts.
+- Relevant page numbers when available.
+- Optional voice playback.
+
+---
+
+## 🛠️ Technology Stack
+
+| Category | Technology |
+|---|---|
+| Programming Language | Python |
+| Frontend | Streamlit |
+| UI Development | HTML, CSS, JavaScript |
+| LLM Provider | Groq API |
+| Default LLM | GPT-OSS 120B |
+| Generative AI | Large Language Models |
+| AI Workflow | LangGraph |
+| Retrieval | Retrieval-Augmented Generation |
+| Keyword Search | BM25 |
+| Semantic Search | Hugging Face Embeddings |
+| Vector Search | FAISS |
+| PDF Processing | PyPDF |
+| Voice Recognition | Browser Speech API / Groq Whisper |
+| Voice Synthesis | Device Speech / Optional Hosted Speech |
+| Version Control | Git and GitHub |
+| Deployment | Streamlit Community Cloud |
+
+---
+
+## 📚 Legal Knowledge Base
+
+| Legal Category | Topics |
+|---|---|
+| Indian Constitution | Constitutional provisions and rights |
+| Fundamental Rights | Equality, freedom and protections |
+| Criminal Law | BNS |
+| Criminal Procedure | BNSS |
+| Evidence Law | BSA |
+| Consumer Protection | Consumer rights and complaints |
+| Cyber Laws | Digital privacy and cybercrime |
+| Family Law | Marriage and family-related laws |
+| Women and Children | Legal protections and welfare |
+| Property Law | Property, tenancy and rental matters |
+| Labour Law | Employment and wage-related laws |
+| Contract Law | Agreements and contractual obligations |
+| Right to Information | RTI-related information |
+| Legal Aid | Legal assistance and support |
+| Dispute Resolution | Arbitration and mediation |
+
+### Official Reference Sources
+
+- India Code — https://www.indiacode.nic.in/
+- Ministry of Home Affairs — https://www.mha.gov.in/
+- Ministry of Labour and Employment — https://labour.gov.in/
+- National Legal Services Authority — https://nalsa.gov.in/
+
+The application uses a bundled legal reference snapshot.
+It is not a continuously updated official legal database.
+
+---
+
+## 📂 Project Structure
 
 ```text
-User Speaks
-     |
-     v
-Automatic Silence Detection
-     |
-     v
-Whisper Speech-to-Text
-     |
-     v
-RAG Knowledge Retrieval
-     |
-     v
-Groq LLM Response
-     |
-     v
-Text-to-Speech
-     |
-     v
-Audio Playback
-     |
-     v
-Automatically Listen Again
-```
-
-## Official Legal Data Sources
-
-- India Code
-- Legislative Department, Government of India
-- Ministry of Home Affairs
-- Supreme Court of India
-- National Legal Services Authority (NALSA)
-- Gazette of India
-- Ministry of Labour and Employment
-- Ministry of Electronics and Information Technology
-
-## Project Structure
-
-```text
-Vakeel_AI/
+Vakeel-AI-Smart-Legal-Assistant/
+│
 ├── app.py
-├── reference_fallback.py
-├── api_budget.py
+├── native_app.py
+├── workspace.py
+├── rag_core.py
 ├── question_router.py
 ├── answer_review.py
-├── rag_core.py
+├── reference_fallback.py
+├── source_definitions.py
+├── api_budget.py
 ├── legal_updates.py
 ├── labour_updates.py
-├── workspace.py
+├── tenancy_updates.py
 ├── speech_core.py
-├── native_app.py
+│
 ├── cloud_ui/
+│   ├── index.html
+│   ├── style.css
+│   ├── app.js
+│   ├── bridge.js
+│   ├── voice.js
+│   ├── voice-quality.js
+│   └── voice-detector.js
+│
 ├── data/
+│   └── Vakeel_AI_Lightweight_RAG_Dataset.zip
+│
 ├── tests/
 ├── .streamlit/
+│   └── config.toml
+│
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
@@ -248,168 +335,296 @@ Vakeel_AI/
 └── README.md
 ```
 
-## Installation and Setup
+### Important Modules
 
-### Clone the Repository
+| File | Responsibility |
+|---|---|
+| app.py | Main application entry point |
+| rag_core.py | Document retrieval and RAG operations |
+| workspace.py | Conversation and request management |
+| question_router.py | Query planning and topic identification |
+| answer_review.py | AI answer validation |
+| source_definitions.py | Local statutory definition retrieval |
+| api_budget.py | API usage and retry management |
+| speech_core.py | Voice processing |
+| legal_updates.py | Dated legal reference information |
+| labour_updates.py | Employment-related references |
+| tenancy_updates.py | Jurisdiction-aware rental references |
+
+---
+
+## ⚙️ Installation and Setup
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/nidigallusandeep-arch/Vakeel-AI-Smart-Legal-Assistant.git
-```
 
-### Navigate to the Project
-
-```bash
 cd Vakeel-AI-Smart-Legal-Assistant
 ```
 
-### Create Virtual Environment
+### 2. Create a virtual environment
 
 ```bash
-python3 -m venv myenv
+python3 -m venv .venv
 ```
 
-### Activate Virtual Environment
+### 3. Activate the virtual environment
+
+Mac/Linux:
 
 ```bash
-source myenv/bin/activate
+source .venv/bin/activate
 ```
 
-### Install Dependencies
+Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+### 4. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Optional Semantic Search Dependencies
+Optional semantic search:
 
 ```bash
 pip install -r requirements-semantic.txt
 ```
 
-### Configure API Key
+### 5. Configure the Groq API key
 
 Create a `.env` file:
 
 ```env
-GROQ_API_KEY=your_api_key
+GROQ_API_KEY=your_actual_api_key
 GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-Never upload API keys or private legal documents to GitHub.
+Generate an API key from:
 
-### Run the Application
+https://console.groq.com/keys
+
+Never commit API keys to GitHub.
+
+### 6. Run the application
 
 ```bash
 python -m streamlit run app.py
 ```
 
-## Example Questions
+Open:
 
-- What are fundamental rights in India?
-- What is the difference between BNS and BNSS?
-- What is the Consumer Protection Act?
-- What are the legal protections against domestic violence?
-- How can citizens access free legal aid?
-- What is the Right to Information Act?
-- Explain the clauses in my rental agreement.
-- What are the legal remedies for unpaid salary?
-
-## Applications
-
-- Legal awareness and education.
-- Legal document understanding.
-- Consumer rights awareness.
-- Legal terminology learning.
-- Multilingual legal information assistance.
-- Legal research support.
-
-## Advantages
-
-- Easy-to-understand legal explanations.
-- Interactive text and voice conversations.
-- Centralized legal knowledge base.
-- Multilingual support.
-- Relevant source references.
-- Accessible web-based application.
-
-## Limitations
-
-- Legal information depends on the quality and currency
-  of the knowledge base.
-- Laws and regulations may change over time.
-- Internet access is required for hosted AI services.
-- API rate limits may affect response generation.
-- Voice quality depends on browser and speech-provider support.
-- AI-generated legal information requires verification.
-- Live microphone and audio playback require device testing.
-
-## Future Enhancements
-
-- Independent legal expert review and maintained legal source updates.
-- Advanced legal document analysis.
-- OCR for scanned legal documents.
-- Legal source and amendment verification.
-- Advanced RAG reranking.
-- Legal document drafting assistance.
-- User authentication.
-- Persistent conversation storage.
-- RAG performance evaluation.
-- Improved multilingual voice conversations.
-
-## Deployment
-
-The application is deployed using Streamlit Community Cloud.
-
-[Access Vakeel AI](https://vakeel-ai-smart-legal-assistant-d8wkxaqzgzsronkawzvlru.streamlit.app/)
-
-## Learning Outcomes
-
-Through this project, I gained practical experience in:
-
-- Generative AI
-- Retrieval-Augmented Generation
-- Large Language Models
-- Natural Language Processing
-- Prompt Engineering
-- Vector Databases
-- Hybrid Retrieval
-- Speech-to-Text
-- Text-to-Speech
-- Frontend and Backend Development
-- Cloud Deployment
-
-## Legal Disclaimer
-
-Vakeel AI is designed for educational and general legal
-information purposes. It is not a substitute for professional
-legal advice from a qualified advocate.
-
-Users should verify important legal information against
-current official sources and consult a qualified legal
-professional when necessary.
-
-## Author
-
-Nidigallu Sandeep
-
-Aspiring Data Scientist | Machine Learning | Generative AI
-
-## Conclusion
-
-Vakeel AI demonstrates how Generative AI, RAG, NLP and voice
-technologies can be combined to make legal information
-more accessible, interactive and understandable.
+http://localhost:8501
 
 ---
 
-If you find this project useful, consider giving the
-repository a star.
+## ☁️ Streamlit Cloud Deployment
 
+1. Push the project to GitHub.
+2. Open https://share.streamlit.io/
+3. Sign in with GitHub.
+4. Create a new application.
+5. Select the project repository.
+6. Select the `main` branch.
+7. Set `app.py` as the main file.
+8. Configure API credentials in Secrets.
+9. Deploy the application.
 
-## Legal accuracy upgrade
+### Streamlit Secrets
 
-See [LEGAL_ACCURACY_UPDATE.md](LEGAL_ACCURACY_UPDATE.md) for the historical targeted wage/termination RAG upgrade, installation, tests and limitations.
+```toml
+GROQ_API_KEY = "your_actual_api_key"
+GROQ_MODEL = "openai/gpt-oss-120b"
+```
 
-## Validated RAG update
+---
 
-See [VALIDATED_RAG_UPDATE.md](VALIDATED_RAG_UPDATE.md) for the earlier employment-law answer review (superseded by the all-topic review), installation, migration steps, test results and limitations.
+## 💬 Example Questions
+
+### Basic Questions
+
+- What is BNS?
+- What is BNSS?
+- What is the RTI Act?
+- What is the Consumer Protection Act?
+- What is the Code on Wages?
+
+### Advanced Questions
+
+- What is the difference between BNS and IPC?
+- What legal remedies may be available when an employer fails to pay salary?
+- What are the legal protections against domestic violence?
+- What remedies can a consumer explore after receiving a defective product?
+- What legal options may be available in a Telangana rental deposit dispute?
+- What documents should I collect before discussing a legal dispute with an advocate?
+
+### Telugu Questions
+
+- భారత రాజ్యాంగం అంటే ఏమిటి?
+- BNS అంటే ఏమిటి?
+- వినియోగదారుల హక్కులు ఏమిటి?
+
+---
+
+## 🧪 Testing and Validation
+
+| Test Category | Status |
+|---|---|
+| Python Automated Tests | 98/98 Passed |
+| JavaScript Test Scripts | 4/4 Passed |
+| Legal Document Retrieval | Passed |
+| Multilingual Retrieval | Passed |
+| Jurisdiction-Aware Retrieval | Passed |
+| Source Citation Handling | Passed |
+| Unsupported Draft Protection | Passed |
+| API Rate-Limit Handling | Passed |
+| Local Statutory Definitions | Passed |
+| Simulated Voice Interaction | Passed |
+
+### Run Tests
+
+```bash
+PYTHONPATH=. python -m unittest discover -s tests -v
+```
+
+Hosted-provider and voice behavior were tested using
+simulated responses where appropriate.
+
+These tests do not constitute independent professional
+legal verification.
+
+---
+
+## 🧩 Challenges and Solutions
+
+| Challenge | Solution Implemented |
+|---|---|
+| Complex legal questions | Focused query planning |
+| Irrelevant document retrieval | Topic-based retrieval |
+| AI hallucinations | Source-grounded answer review |
+| Different state laws | Jurisdiction-aware retrieval |
+| API rate limits | Context budgets and retry handling |
+| Repeated questions | Session-based caching |
+| Basic definitions consuming API quota | Local source-backed answers |
+| Multilingual queries | Language-aware query handling |
+| Voice interaction problems | Speech detection and voice playback management |
+
+---
+
+## 👥 Target Users
+
+- Students.
+- Legal studies beginners.
+- Employees.
+- Consumers.
+- Tenants.
+- Researchers.
+- People seeking general legal information.
+
+---
+
+## 🔐 Privacy and Responsible AI
+
+- API credentials are managed through environment variables or Streamlit Secrets.
+- Uploaded document retrieval is isolated by session.
+- Relevant uploaded passages are sent to the hosted model only through the configured document-consent workflow.
+- Generated legal answers are reviewed against available references.
+- Unsupported drafts are withheld.
+- Conversation data is session-based and should not be treated as permanent cloud storage.
+
+Users should avoid uploading unnecessary sensitive or
+confidential personal information.
+
+---
+
+## 🎓 Learning Outcomes
+
+Through this project, I gained practical experience in:
+
+- Retrieval-Augmented Generation architecture.
+- Large Language Model integration.
+- Natural Language Processing.
+- Prompt engineering.
+- Document processing.
+- Keyword and semantic retrieval.
+- LangGraph-based AI workflows.
+- Multilingual AI applications.
+- Voice-based AI interaction.
+- API optimization.
+- Responsible AI development.
+- Frontend and backend development.
+- Automated testing.
+- GitHub version control.
+- Cloud deployment.
+
+---
+
+## 🔮 Future Enhancements
+
+- Regular legal knowledge base updates.
+- Real-time access to official legal publications.
+- Supreme Court and High Court judgment retrieval.
+- OCR support for scanned legal documents.
+- More regional languages.
+- Advanced legal document comparison.
+- Legal entity and clause extraction.
+- User authentication.
+- Persistent conversation storage.
+- Improved retrieval and answer evaluation.
+- Independent expert legal review.
+
+---
+
+## ⚠️ Disclaimer
+
+Vakeel AI is an educational legal information assistant
+and does not provide professional legal advice.
+
+The application may contain incomplete or outdated
+information. Legal applicability depends on the facts,
+jurisdiction, dates, and current law.
+
+Users should consult a qualified legal professional
+before making important legal decisions.
+
+---
+
+## 👨‍💻 Author
+
+**Sandeep Nidigallu**
+
+Aspiring Data Scientist | Generative AI Developer |
+Machine Learning Enthusiast
+
+### Technical Interests
+
+- Data Science
+- Machine Learning
+- Deep Learning
+- Natural Language Processing
+- Generative AI
+- Large Language Models
+- Retrieval-Augmented Generation
+- Agentic AI
+
+🔗 [GitHub Profile](https://github.com/nidigallusandeep-arch)
+
+🌐 [Live Project](https://vakeel-ai-smart-legal-assistant-d8wkxaqzgzsronkawzvlru.streamlit.app/)
+
+---
+
+## ⭐ Support
+
+If you find this project useful, please consider
+starring the repository.
+
+Suggestions, feedback, and contributions are welcome.
+
+---
+
+**Vakeel AI — Making legal information accessible,
+understandable, and source-based through Artificial Intelligence.**
