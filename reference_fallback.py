@@ -83,7 +83,44 @@ def fallback_answer(question,passages,language,reason):
                   "Hindi":"छोटा या अधिक विशिष्ट प्रश्न पूछें, या Advanced मोड आज़माएँ।",
                   "English + Telugu":"Try a shorter question or Advanced mode. మరింత నిర్దిష్టంగా అడగండి."}.get(language,"Try a shorter question or Advanced mode.")
         return intro+"\n\n"+guidance,[]
-    match=opening_reference(passages,question)
+    # When a complete, exact statutory list was retrieved, expose the source
+    # itself instead of a generic rejection or the unreviewed draft.
+    from evidence_focus import consumer_reference_quote, definition_reference_quotes, consumer_purchase_dispute
+    # If generated review fails on a purchase dispute, show only the actual
+    # condition-bearing reference excerpts (in their original English) rather
+    # than any model-drafted conclusion.
+    if consumer_purchase_dispute(question):
+        focused=[p for p in passages if not p.private and p.source_id=="VKL-009"
+                 and p.title=="Consumer Protection Act, 2019" and p.url.startswith("https://")
+                 and ((p.page==21 and p.text.startswith("39. (1) Where the District Commission")
+                       and "(b) to replace" in p.text and "(c) to return" in p.text)
+                      or (p.page==10 and p.text.startswith("(viii) refusing, after selling goods")
+                          and "within a period of thirty days;" in p.text))]
+        if focused:
+            rows=candidate_rows(focused+[p for p in passages if p not in focused])
+            heading={"English":"Relevant original statutory excerpts",
+                     "Telugu":"సంబంధిత మూల చట్టపరమైన పాఠ్యం (English)",
+                     "Hindi":"संबंधित मूल वैधानिक पाठ (English)",
+                     "English + Telugu":"Original statutory excerpts — మూల పాఠ్యం (English)"}.get(language,"Original statutory excerpts")
+            warning={"English":"Retrieved references — not a verified legal conclusion. The excerpts may not apply to your facts.",
+                     "Telugu":"ఇవి నిర్ధారించిన న్యాయ సమాధానం కాదు. మీ పరిస్థితికి వర్తించకపోవచ్చు.",
+                     "Hindi":"ये सत्यापित कानूनी निष्कर्ष नहीं हैं। ये आपके मामले पर लागू न भी हों।",
+                     "English + Telugu":"Retrieved references — not a verified legal conclusion. ఇవి నిర్ధారించిన న్యాయ సమాధానం కాదు."}.get(language,"Retrieved references — not a verified legal conclusion.")
+            body="\n\n".join(f"> {p.text} [R{i}]" for i,p in enumerate(focused,1))
+            return f"**{heading}**\n\n**Consumer Protection Act, 2019**\n\n{body}\n\n**{warning}**\n\n{intro}",rows
+    exact=consumer_reference_quote(passages,question)
+    if exact:
+        focused,quotes=exact
+        rows=candidate_rows(focused+[p for p in passages if p not in focused])
+        heading={"English":"Consumer rights — original statutory reference",
+                 "Telugu":"వినియోగదారుల హక్కులు — మూల చట్టపరమైన పాఠ్యం (English)",
+                 "Hindi":"उपभोक्ता अधिकार — मूल वैधानिक पाठ (English)",
+                 "English + Telugu":"Consumer rights — మూల పాఠ్యం (English)"}.get(language,"Original statutory reference")
+        body=f"**{heading}**\n\n**{focused[0].title}**\n\n"
+        body+="\n\n".join(f"> {quote} [R{i}]" for i,quote in enumerate(quotes,1))+"\n\n"
+        match=None
+    else:
+        match=opening_reference(passages,question)
     if match:
         passage,quote=match
         # Ensure the actual quoted passage is available in the visible reference panel.
@@ -93,11 +130,25 @@ def fallback_answer(question,passages,language,reason):
                  "Hindi":"मूल कानूनी दस्तावेज़ (अंग्रेज़ी पाठ)",
                  "English + Telugu":"Source reference / మూల పత్రం"}.get(language,"Original source reference")
         body=f"**{heading}**\n\n**{passage.title}**\n\n> {quote}\n\n"
-    else:
-        from tenancy_updates import fallback_notes
-        body=fallback_notes(rows,language)
+    elif not exact:
+        matches=definition_reference_quotes(passages,question)
+        if matches:
+            focused=[p for p,_ in matches]
+            rows=candidate_rows(focused+[p for p in passages if p not in focused])
+            heading={"English":"Relevant definition excerpt(s) — original source wording",
+                     "Telugu":"సంబంధిత నిర్వచనం — మూల పత్రం (English)",
+                     "Hindi":"संबंधित परिभाषा — मूल पाठ (English)",
+                     "English + Telugu":"Definition excerpts — మూల పాఠ్యం (English)"}.get(language,"Original definition excerpts")
+            body=f"**{heading}**\n\n"+"\n\n".join(
+                f"**{p.title}**\n\n> {quote} [R{i}]"
+                for i,(p,quote) in enumerate(matches,1))+"\n\n"
+        else:
+            from tenancy_updates import fallback_notes
+            body=fallback_notes(rows,language)
     end={"English":"**Retrieved references — not a verified legal conclusion.** Open the excerpts below. They may be incomplete or not applicable to your facts. For a fuller explanation, try Advanced mode or a more specific question.",
          "Telugu":"**క్రింది మూల పత్రాలు — నిర్ధారించిన న్యాయ సమాధానం కాదు.** అవి అసంపూర్ణంగా ఉండవచ్చు లేదా మీ పరిస్థితికి వర్తించకపోవచ్చు. మరింత నిర్దిష్టంగా అడగండి.",
          "Hindi":"**नीचे मिले स्रोत — सत्यापित कानूनी निष्कर्ष नहीं।** ये अधूरे हो सकते हैं या आपके मामले पर लागू नहीं हो सकते। अधिक विशिष्ट प्रश्न पूछें।",
          "English + Telugu":"**Retrieved references, not a verified legal conclusion.** ఇవి నిర్ధారించిన న్యాయ సమాధానం కాదు. Open the excerpts below."}.get(language,"Retrieved references are not a verified legal conclusion.")
+    if exact:
+        return body+end+"\n\n"+intro,rows
     return intro+"\n\n"+body+end,rows

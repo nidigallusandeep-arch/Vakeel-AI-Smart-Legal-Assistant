@@ -90,6 +90,11 @@ class SessionGate:
                 if remaining>0:raise RateLimited(remaining,row[1])
                 del self.entries[slot]
 
+# Honor short provider-specified waits, including the observed ~20 second
+# rate limit. A single retry per answer keeps latency and requests bounded.
+MAX_AUTO_RETRY_SECONDS = 30
+RETRY_BUFFER_SECONDS = 0.5
+
 class BudgetClient:
     """Wrap chat completions only, with one total short 429 retry per answer.
 
@@ -118,17 +123,26 @@ class BudgetClient:
                 pause=max(1.0,delay if delay is not None else 15)
                 self.gate.block(self.slot,pause,delay is not None)
                 if self.stop():raise GenerationStopped() from None
-                if self.retry_used or delay is None or pause>10:
+                if self.retry_used or delay is None or pause>MAX_AUTO_RETRY_SECONDS:
                     raise RateLimited(pause,delay is not None) from None
                 self.retry_used=True
                 self.phase(f"Rate limit · retrying once in {math.ceil(pause)}s…")
-                self.wait(pause+.1)
+                self.wait(pause+RETRY_BUFFER_SECONDS)
                 if self.stop():raise GenerationStopped() from None
                 self.gate.check(self.slot)
 
 # Exact pasted UI error, not a genuine question about API limitations.
 _ERROR_ECHO=re.compile(r"^(?:provider rate limit reached\.?(?: wait and try again\.)?|groq rate limit reached\.?(?: wait briefly and retry\.)?)$",re.I)
-def is_error_echo(question):return bool(_ERROR_ECHO.fullmatch(question.strip()))
+_CURRENT_ERROR_ECHO = re.compile(
+    r"Groq API rate limit reached \(429\)\. (?:"
+    r"Provider retry time: about \d+ (?:seconds|minutes)\. If the quota is daily, wait for its reset\."
+    r"|Wait before retrying; check your account's token and request limits in Groq Console\."
+    r"(?: Local retry pause: about \d+ seconds\.)?)",
+    re.I,
+)
+def is_error_echo(question):
+    value=question.strip()
+    return bool(_ERROR_ECHO.fullmatch(value) or _CURRENT_ERROR_ECHO.fullmatch(value))
 ERROR_ECHO_MESSAGE="This is a provider error, not a legal question. Wait for your Groq quota to reset, then use Regenerate on your original question."
 
 # Only clearly generic, public-source legal definitions: don't cache user facts,

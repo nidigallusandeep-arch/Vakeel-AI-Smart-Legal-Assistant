@@ -20,7 +20,7 @@ Actual usage depends on query, model, review and provider accounting. A short re
 ## HTTP 429 handling
 
 - Detect provider rate-limit errors from planning, generation, review and revision.
-- Read the sanitized Retry-After header if present. Retry once per question only when the provider's delay is at most ten seconds. Long delays and missing headers do not trigger automatic retries.
+- Read the sanitized Retry-After header if present. Retry once per question only when the provider's delay is at most 30 seconds (including a typical 20-second wait; a small buffer is added). Long delays and missing headers do not trigger automatic retries.
 - Apply a session-local, credential-fingerprint/model cooldown. Unknown retry times apply a 15-second local cooldown, not a claim about the provider reset.
 - A rate limit during a stream is not replayed. No automatic key rotation or silent model switch.
 - If review is rate-limited, withhold the unreviewed candidate and show a separate error.
@@ -74,4 +74,4 @@ If you made changes in README or other files, merge them rather than blindly rep
 
 ## Tests
 
-71 Python tests (12 additional rate and cache tests) pass with simulated provider calls and actual public retrieval. Four original JavaScript scripts pass, including simulated voice/bridge behavior. New UI response-mode controls have syntax checks, and the alternate native Streamlit interface is smoke-tested. Actual provider quota behavior, live answers, deployed browser, physical speaker and microphone are not tested. The public corpus is a limited dated snapshot. No current-law guarantee.
+In the earlier API optimization release, 71 Python tests (12 additional rate and cache tests) passed with simulated provider calls and actual public retrieval. Four original JavaScript scripts pass, including simulated voice/bridge behavior. New UI response-mode controls had syntax checks, and the alternate native Streamlit interface was smoke-tested in that earlier release. Actual provider quota behavior, live answers, deployed browser, physical speaker and microphone are not tested. The public corpus is a limited dated snapshot. No current-law guarantee.

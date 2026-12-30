@@ -341,6 +341,7 @@ if question:
                             model=model.strip(),messages=make_messages(question,passages,language,style,prior,allow_general,voice_mode=from_voice,plan_intent=plan.intent,compact=budget.mode=="fast"),
                             temperature=.2,stream=True,max_completion_tokens=budget.draft_tokens)
                         candidate=""
+                        last_progress=time.monotonic()
                         try:
                             for event in stream:
                                 if event.choices:
@@ -348,6 +349,10 @@ if question:
                                     token=event.choices[0].delta.content
                                     if token:
                                         candidate+=token
+                                        now=time.monotonic()
+                                        if now-last_progress>=0.6:
+                                            placeholder.info(f"Drafting live · {len(candidate):,} characters received; checking before display…")
+                                            last_progress=now
                                         if len(candidate)>20000:break
                         finally:
                             close=getattr(stream,"close",None)

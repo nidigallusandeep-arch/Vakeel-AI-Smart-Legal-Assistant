@@ -157,6 +157,37 @@ class WorkspaceBudgetTests(unittest.TestCase):
             m=self.ask(w,cid)
             self.assertEqual(m["status"],"error")
             self.assertEqual(len(Provider.calls),2)
+    def test_twenty_second_review_retry_preserves_draft(self):
+        clock=Clock()
+        w=Workspace();w.rate_gate=SessionGate(clock.clock)
+        cid=self.req(w,"/api/chats","POST")["body"]["id"]
+
+        class OneRateLimit(Provider):
+            def create(self,**kwargs):
+                if not kwargs["stream"] and len(self.calls)==1:
+                    self.calls.append(kwargs)
+                    raise Provider429(20)
+                return super().create(**kwargs)
+
+        def client_with_fake_wait(*args,**kwargs):
+            kwargs["wait"]=clock.wait
+            return BudgetClient(*args,**kwargs)
+
+        with patch("workspace.Groq",OneRateLimit),patch("workspace.BudgetClient",client_with_fake_wait):
+            m=self.ask(w,cid)
+            self.assertEqual(m["status"],"done")
+            self.assertEqual(m["review_status"],"passed")
+            self.assertIn("Test-only public answer",m["content"])
+            self.assertEqual(len(Provider.calls),3)
+            self.assertEqual(sum(1 for c in Provider.calls if c["stream"]),1)
+            self.assertGreaterEqual(clock.now,20)
+    def test_current_pasted_rate_error_zero_calls(self):
+        w=Workspace();cid=self.req(w,"/api/chats","POST")["body"]["id"]
+        with patch("workspace.Groq",Provider):
+            m=self.ask(w,cid,question=rate_message(Provider429(20)))
+            self.assertEqual(m["status"],"error")
+            self.assertEqual(m["error_code"],"error_echo")
+            self.assertEqual(Provider.calls,[])
     def test_pasted_rate_error_zero_calls(self):
         w=Workspace();cid=self.req(w,"/api/chats","POST")["body"]["id"]
         with patch("workspace.Groq",Provider):

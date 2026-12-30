@@ -155,7 +155,7 @@ class Workspace:
             stream=client.chat.completions.create(model=settings["model"],messages=make_messages(
                 question,passages,language,style,prior or "",allow_general,voice_mode=voice_mode,plan_intent=plan.intent,compact=budget.mode=="fast"),
                 temperature=.2,stream=True,max_completion_tokens=budget.draft_tokens)
-            draft=[];size=0
+            draft=[];size=0;last_progress=time.monotonic()
             try:
                 for event in stream:
                     if stop.is_set():break
@@ -164,6 +164,10 @@ class Workspace:
                         token=event.choices[0].delta.content
                         if token:
                             draft.append(token);size+=len(token)
+                            now=time.monotonic()
+                            if now-last_progress>=0.6:
+                                phase(f"Drafting live · {size:,} characters received; checking before display…")
+                                last_progress=now
                             if size>20000:break
             finally:
                 close=getattr(stream,"close",None)
