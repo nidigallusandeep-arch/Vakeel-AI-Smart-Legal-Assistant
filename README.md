@@ -331,7 +331,8 @@ Vakeel-AI-Smart-Legal-Assistant/
 ├── .gitignore
 ├── requirements.txt
 ├── requirements-semantic.txt
-├── TEST_RESULTS.md
+├── docs/
+├── notebooks/
 └── README.md
 ```
 
