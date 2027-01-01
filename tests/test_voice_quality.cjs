@@ -1,0 +1,14 @@
+const assert=require("assert");
+const q=require("../cloud_ui/voice-quality.js");
+const s=q.cleanSpeech("**Definition** [S1]\n\n| Topic | Meaning |\n| --- | --- |\n| Right | Protection |\n[Official link](https://example.com)\n"+"```python\nprint('x')\n```");
+assert(!s.includes("[S1]")&&!s.includes("|")&&!s.includes("https")&&!s.includes("print("));
+assert(s.includes("Protection")&&s.includes("Official link"));
+const parts=q.chunks("Hello there. నమస్కారం! नमस्ते।", "English + Telugu",180).parts;
+assert(parts.some(p=>p.locale==="en-IN")&&parts.some(p=>p.locale==="te-IN")&&parts.some(p=>p.locale==="hi-IN"));
+const long=q.chunks("Clear words. ".repeat(100),"English",180,1000);
+assert(long.truncated);assert(long.parts.every(p=>p.text.length<=180));
+const voices=[{lang:"te-IN",name:"Basic",voiceURI:"basic"},{lang:"te-IN",name:"Enhanced",voiceURI:"good"},{lang:"en-IN",name:"Natural",voiceURI:"en"}];
+assert.equal(q.chooseVoice(voices,"te-IN").voiceURI,"good");
+assert.equal(q.chooseVoice(voices,"te-IN","basic").voiceURI,"basic");
+assert.equal(q.chooseVoice(voices,"hi-IN"),null);
+console.log("PASS: clean speech, sentence chunks, multilingual voices, quality preference and segment limits");

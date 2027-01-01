@@ -1,0 +1,15 @@
+const assert=require("assert");
+const wav=require("../cloud_ui/voice-wav.js");
+const sample=new Float32Array(4800);sample.fill(.5);
+const bytes=wav([sample],48000);
+const b=Buffer.from(bytes);
+assert.equal(b.toString("ascii",0,4),"RIFF");
+assert.equal(b.toString("ascii",8,12),"WAVE");
+assert.equal(b.readUInt16LE(20),1);
+assert.equal(b.readUInt16LE(22),1);
+assert.equal(b.readUInt32LE(24),16000);
+assert.equal(b.readUInt16LE(34),16);
+assert.equal(b.length,44+3200);
+assert.equal(b.readInt16LE(44),16384);
+assert.throws(()=>wav([],48000));
+console.log("PASS: real PCM bytes encoded as mono 16 kHz WAV with correct length and header.");

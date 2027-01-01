@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Vakeel AI — Legal workspace</title>
+  <meta name="description" content="Vakeel AI: source-grounded Indian legal information and general AI chat.">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./studio.css">
+  <script src="./vendor/marked.umd.js" defer></script>
+  <script src="./bridge.js" defer></script>
+  <script src="./app.js" defer></script>
+  <script src="./voice-detector.js" defer></script>
+  <script src="./voice-quality.js" defer></script>
+  <script src="./voice-wav.js" defer></script>
+  <script src="./voice.js" defer></script>
+</head>
+<body>
+  <div id="shell" class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Conversations">
+      <div class="brand"><div class="mark legal-mark" aria-hidden="true">⚖</div><div><strong>Vakeel<span> AI</span></strong><small>Legal assistant</small></div><button class="icon-btn collapse" id="collapse" aria-label="Collapse sidebar" title="Collapse sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 9l-3 3 3 3"/></svg></button></div>
+      <button id="new" class="new-chat"><span class="plus">＋</span> New chat <kbd>⌘ K</kbd></button>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search" placeholder="Search conversations" aria-label="Search conversations"></label>
+      <button id="topics-nav" class="side-action nav-item" type="button"><span aria-hidden="true">◇</span> Explore legal topics</button>
+      <button id="library-nav" class="side-action nav-item library-nav" type="button"><span aria-hidden="true">▤</span> Knowledge library</button>
+      <div class="history-label">Conversations</div>
+      <div id="history" class="history"></div>
+      <div class="side-bottom">
+        <span id="connection-status" class="connection-status"><span class="signal"></span><span id="connection-label">Connecting</span></span>
+        <div id="kb-summary" class="kb-summary"><span class="signal"></span><div><strong>Knowledge base</strong><small>Indexes on first question</small></div></div>
+        <label class="sidebar-language"><span>Language</span><select id="sidebar-language" aria-label="Chat language"><option>English</option><option>Telugu</option><option>Hindi</option><option>English + Telugu</option></select></label>
+        <button id="theme" class="side-action"><span id="theme-icon">☀</span><span id="theme-label">Light mode</span></button>
+        <button id="settings" class="side-action"><span>⚙</span> Settings <span class="subtle right">⌘ ,</span></button>
+      </div>
+    </aside>
+    <div id="overlay" class="overlay" hidden></div>
+    <main id="workspace" class="main home">
+      <header class="header">
+        <div class="header-left"><button id="expand" class="icon-btn expand" aria-label="Open sidebar" title="Open sidebar">☰</button><span class="header-title">Vakeel AI</span><span id="active-title" class="active-title"></span></div>
+        <div class="header-actions">
+          <div class="workspace-modes" role="group" aria-label="Workspace mode"><button type="button" id="chat-mode" aria-pressed="true">Chat</button><button type="button" id="research-mode" aria-pressed="false">Research</button></div>
+          <button id="provider-chip" class="engine-chip provider-chip" type="button" title="AI provider">Gemini</button>
+          <button id="engine-chip" class="engine-chip" title="Open retrieval settings"><span id="engine-label">Fast retrieval</span></button>
+          <button id="activity-button" class="header-tool" type="button" title="Response activity" aria-label="Response activity"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Activity</span></button>
+          <button id="export-chat" class="header-tool" type="button" title="Export conversation" aria-label="Export conversation" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Export</span></button>
+        </div>
+      </header>
+      <div id="scroll" class="scroll">
+        <section id="welcome" class="welcome">
+          <div class="welcome-head">
+            <div class="welcome-brand" aria-hidden="true"><div class="mark legal-mark">⚖</div><span>Vakeel AI</span></div>
+            <h1>Let's make law <em>understandable.</em></h1>
+            <p>Ask about your rights, Indian laws or a legal document.</p>
+          </div>
+        </section>
+        <section id="messages" class="messages" aria-live="polite" hidden></section>
+      </div>
+      <div class="composer-area">
+        <button id="jump-latest" type="button" class="jump-latest" aria-label="Scroll to latest message" title="Scroll to latest message" hidden>↓</button>
+        <div id="error" class="error-bar" role="alert" hidden></div>
+        <form id="composer" class="composer">
+          <textarea id="question" rows="1" maxlength="4000" placeholder="Ask a legal or general question…" aria-label="Message Vakeel AI"></textarea>
+          <div class="composer-tools">
+            <div class="composer-left">
+              <button id="quick-upload" class="composer-tool attach-tool" type="button" title="Upload legal PDFs" aria-label="Upload legal PDFs"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5 11 20a5 5 0 0 1-7-7l9.5-9.5a3.5 3.5 0 0 1 5 5L9 18a2 2 0 0 1-3-3l8-8"/></svg><span>PDF</span></button>
+              <button id="quick-mode" class="composer-tool mode-select" type="button" title="Change response mode" aria-label="Change response mode"><span class="mode-dot"></span><span id="quick-mode-label">Fast</span><span class="mode-chevron" aria-hidden="true">⌄</span></button>
+              <span id="composer-context" class="composer-context">English · Simple explanation</span>
+            </div>
+            <div class="composer-right">
+              <button id="mic" class="voice-control" type="button" aria-label="Dictate voice question" title="Dictate voice question"><svg class="mic-symbol" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></svg><span id="mic-label" hidden>Send</span></button>
+              <button id="voice-chat" class="voice-control" type="button" aria-pressed="false">Voice chat</button>
+              <button id="send" class="send" type="submit" aria-label="Send message" title="Send message"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+              <button id="stop" class="stop" type="button" aria-label="Stop generating" title="Stop generating" hidden><span class="stop-square"></span> Stop</button>
+            </div>
+          </div>
+        </form>
+        <div id="voice-status" class="voice-status" role="status" aria-live="polite" hidden></div><audio id="voice-player" class="voice-player" controls preload="none" hidden></audio>
+        <div id="home-actions" class="home-actions">
+          <div id="welcome-questions" class="welcome-questions" aria-label="Suggested questions"></div>
+          <button id="browse-topics" type="button" class="browse-topics">Explore all legal topics <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="composer-note">AI-generated legal information, not legal advice. Verify important details.</div>
+      </div>
+    </main>
+  </div>
+  <dialog id="topics-dialog" class="dialog topic-dialog">
+    <div class="dialog-inner topics-inner">
+      <div class="dialog-heading"><div><h2>Explore legal topics</h2><p>Choose a topic to start a conversation.</p></div><button id="close-topics" class="icon-btn" type="button" aria-label="Close legal topics">×</button></div>
+      <div id="topics" class="topic-grid"></div>
+      <div class="topic-footer"><button id="browse-library" type="button" class="text-btn">Browse reference collection ↗</button></div>
+    </div>
+  </dialog>
+  <dialog id="settings-dialog" class="dialog">
+    <form id="settings-form" class="dialog-inner">
+      <div class="dialog-heading"><div><h2>Workspace settings</h2><p>Configure your AI assistant and knowledge sources.</p></div><button type="button" class="icon-btn" id="close-settings" aria-label="Close settings">×</button></div>
+      <div class="settings-grid">
+        <label>Language<select id="language"><option>English</option><option>Telugu</option><option>Hindi</option><option>English + Telugu</option></select></label>
+        <label>Response style<select id="style"><option>Simple explanation</option><option>Detailed explanation</option><option>Document explanation</option></select></label>
+        <label>AI response mode<select id="generation-mode"><option value="fast" selected>Fast · lower API usage</option><option value="advanced">Advanced · deeper query planning</option></select></label>
+        <label>Retrieval engine<select id="mode"><option value="fast">Fast · BM25 keyword search</option><option value="hybrid">Hybrid · FAISS + BM25</option></select></label>
+        <label>Relevant passages<select id="top-k"><option selected>3</option><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
+      </div>
+      <label class="check-row"><input id="wait-for-quota" type="checkbox" checked> Wait and retry once for short API cooldowns (up to 30 seconds)</label>
+      <fieldset class="voice-settings"><legend>Voice and audio quality</legend>
+      <div class="settings-grid">
+        <label>Speech engine<select id="voice-engine"><option value="auto">Automatic · local voice first</option><option value="mac">Mac system voice · no speech API</option><option value="gemini">Gemini · natural multilingual voice</option><option value="device">Device · automatic best voice</option><option value="groq">Groq · natural English</option><option value="azure">Azure · neural Telugu / Hindi / English</option></select></label>
+        <label>Speaking speed<select id="voice-speed"><option value="0.8">Slow</option><option value="0.9">Clear (recommended)</option><option value="1">Normal</option><option value="1.1">Faster</option></select></label>
+        <label>Device voice<select id="device-voice"><option value="">Automatic best match</option></select></label>
+        <label>Hosted voice<select id="voice-gender"><option value="female">Female</option><option value="male">Male</option></select></label>
+      </div>
+      <p class="field-note" id="voice-engine-note">Device voices depend on your browser. Cloud speech is optional and may incur charges; audio is not saved.</p>
+      <button type="button" id="voice-preview" class="secondary">Test voice</button>
+      <p id="voice-preview-status" class="field-note" aria-live="polite"></p><audio id="voice-preview-player" class="voice-player" controls preload="none" hidden></audio>
+      </fieldset>
+      <label>Knowledge source<select id="source-mode"><option value="official">Official reference collection</option><option value="private">My uploaded PDFs</option><option value="both">Both</option></select></label><label class="check-row"><input id="allow-general" type="checkbox" checked> Answer beyond the knowledge base (labeled general information)</label><label class="check-row"><input id="private-consent" type="checkbox"> Allow relevant uploaded text to be sent to the selected AI provider</label><label>AI provider<select id="provider"><option value="gemini">Google Gemini (recommended)</option><option value="groq">Groq (optional)</option></select></label><label>Model ID<input id="model" placeholder="gemini-3.8-flash" required maxlength="200"></label>
+      <label>API key<input id="api-key" type="password" autocomplete="off" placeholder="Use .env or enter a key for this session"></label>
+      <p id="key-note" class="field-note">The key is not stored in chat history or browser storage.</p>
+      <div class="dataset-panel">
+        <div><strong>Knowledge source</strong><small id="dataset-name">Indian legal reference collection</small></div>
+        <button id="upload-trigger" class="upload-btn" type="button">Upload documents</button><input hidden type="file" id="upload" multiple accept=".pdf">
+        <button id="reset-library" class="text-btn" type="button">Remove uploaded documents</button>
+        <p id="upload-status" class="field-note" aria-live="polite">Up to 4 text-based PDFs, 8 MB total. Uploaded documents stay in this session. Avoid confidential data.</p>
+      </div>
+      <div class="dialog-actions"><button id="cancel-settings" type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save settings</button></div>
+    </form>
+  </dialog>
+  <dialog id="rename-dialog" class="dialog narrow">
+    <form id="rename-form" class="dialog-inner">
+      <div class="dialog-heading"><h2>Rename conversation</h2><button id="close-rename" class="icon-btn" type="button" aria-label="Close rename">×</button></div>
+      <label>Conversation title<input id="rename-title" maxlength="100" required></label>
+      <div class="dialog-actions"><button class="secondary" id="cancel-rename" type="button">Cancel</button><button class="primary" type="submit">Rename</button></div>
+    </form>
+  </dialog>
+  <dialog id="inspector" class="dialog inspector">
+    <div class="inspector-shell">
+      <div class="dialog-heading inspector-head"><div><h2 id="inspector-title">Workspace details</h2><p id="inspector-subtitle"></p></div><button id="close-inspector" class="icon-btn" type="button" aria-label="Close workspace details">×</button></div>
+      <nav class="inspector-tabs" aria-label="Workspace details">
+        <button id="tab-activity" type="button" data-tab="activity">Activity</button>
+        <button id="tab-sources" type="button" data-tab="sources">Sources</button>
+        <button id="tab-library" type="button" data-tab="library">Library</button>
+      </nav>
+      <div id="inspector-body" class="inspector-body"></div>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
